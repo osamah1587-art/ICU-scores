@@ -25,6 +25,16 @@
   --font:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
   --r1:8px;--r2:12px;--r3:16px;
 }
+:root.light{
+  --bg:#F4F6FA;--surface:#FFFFFF;--surface2:#EEF1F7;--border:#DDE2EE;--border2:#C8CFDF;
+  --tp:#1A1D2E;--ts:#5A6180;--tt:#9198B0;
+  --teal:#008899;--teal-dim:#00889915;--teal-mid:#00889930;
+  --amber:#B06000;--amber-dim:#B0600015;
+  --red:#CC2222;--red-dim:#CC222215;
+  --blue:#2266CC;--blue-dim:#2266CC15;
+  --green:#1A8040;--green-dim:#1A804015;
+  --purple:#6644BB;--purple-dim:#6644BB15;
+}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden}
 body{font-family:var(--font);background:var(--bg);color:var(--tp);-webkit-font-smoothing:antialiased}
@@ -201,6 +211,7 @@ button{cursor:pointer;border:none;background:none}
       </div>
       <div class="topbar-right">
         <button class="icon-btn" id="fav-filter-btn" onclick="toggleFavFilter()" title="Favourites"><i class="ti ti-star"></i></button>
+        <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Toggle light/dark mode"><i class="ti ti-sun"></i></button>
         <button class="icon-btn" onclick="showInstallModal()" title="Install"><i class="ti ti-download"></i></button>
       </div>
     </div>
@@ -2244,6 +2255,26 @@ function doInstall(){if(!dProm)return;closeModal();dProm.prompt();dProm.userChoi
 window.addEventListener('appinstalled',closeModal);
 
 // ── Service Worker ──
+/* Theme Toggle */
+function toggleTheme(){
+  const isLight=document.documentElement.classList.toggle('light');
+  localStorage.setItem('icu_theme',isLight?'light':'dark');
+  const btn=document.getElementById('theme-btn');
+  if(btn)btn.innerHTML=isLight?'<i class="ti ti-moon"></i>':'<i class="ti ti-sun"></i>';
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.content=isLight?'#F4F6FA':'#0B0F1A';
+}
+(function(){
+  const saved=localStorage.getItem('icu_theme');
+  if(saved==='light'){
+    document.documentElement.classList.add('light');
+    window.addEventListener('DOMContentLoaded',()=>{
+      const btn=document.getElementById('theme-btn');
+      if(btn)btn.innerHTML='<i class="ti ti-moon"></i>';
+    });
+  }
+})();
+
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 
 // ── Init ──
