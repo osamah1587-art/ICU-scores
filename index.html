@@ -240,6 +240,8 @@ button{cursor:pointer;border:none;background:none}
 .topbar,.detail-topbar{padding-top:calc(12px + env(safe-area-inset-top,0px));padding-left:calc(16px + env(safe-area-inset-left,0px));padding-right:calc(16px + env(safe-area-inset-right,0px))}
 .list-view,.detail-scroll{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 .modal{padding-bottom:calc(36px + env(safe-area-inset-bottom,0px))}
+/* Installed on iPhone: iOS fades and blurs a band just below the status bar, so the header content starts lower */
+.ios-app .topbar,.ios-app .detail-topbar{padding-top:calc(40px + env(safe-area-inset-top,0px))}
 </style>
 </head>
 <body>
@@ -2786,6 +2788,7 @@ if(store.get('icu_theme')==='light'){document.documentElement.classList.add('lig
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 
 // ── Init ──
+if(isIos&&(navigator.standalone||window.matchMedia('(display-mode:standalone)').matches))document.documentElement.classList.add('ios-app');
 document.getElementById('score-count').textContent=SCORES.length+' Critical Care Calculators';
 document.getElementById('cat-chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)setCat(b.dataset.cat);});
 renderChips();
