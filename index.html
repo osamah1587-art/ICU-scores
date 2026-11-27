@@ -1637,7 +1637,7 @@ interpret(r){
 
 // ── PE RISK STRATIFICATION (ESC 2019/2024 + AHA/ACC 2024) ────────────────
 {id:'pestrat',name:'PE Risk Stratification',desc:'2026 AHA/ACC acute PE clinical category (A–E) + ESC 2019 risk class',cat:'Pulmonary',catColor:'#4A9EFF',catBg:'#4A9EFF22',
-ref:'Creager MA et al. 2026 AHA/ACC/ACCP/ACEP/CHEST/SCAI/SHM/SIR/SVM/SVN Guideline for the Evaluation and Management of Acute Pulmonary Embolism in Adults. Circulation 2026. doi:10.1161/CIR.0000000000001415. Konstantinides SV et al. Eur Heart J 2020;41:543–603 (ESC 2019).',
+ref:'Creager MA et al. 2026 AHA/ACC/ACCP/ACEP/CHEST/SCAI/SHM/SIR/SVM/SVN Guideline for the Evaluation and Management of Acute Pulmonary Embolism in Adults. Circulation 2026. doi:10.1161/CIR.0000000000001415. Dudzinski DM et al. J Am Coll Cardiol 2026;87(13):1620–1625 (guideline-at-a-glance). Konstantinides SV et al. Eur Heart J 2020;41:543–603 (ESC 2019).',
 fields:[
   {type:'sel',id:'pes_sx',label:'Presentation',opts:['Symptomatic PE','Incidental and asymptomatic PE']},
   {type:'sel',id:'pes_hemo',label:'Blood pressure (choose the most severe)',opts:[
@@ -1714,11 +1714,11 @@ interpret(r){
     2:'Admit and anticoagulate; a NOAC is preferred over a vitamin K antagonist. No routine reperfusion.',
     1:'Anticoagulate with a NOAC. Early discharge and home treatment if there is no other reason for admission, family or social support, and easy access to medical care.'
   }[r.score];
-  const cAll='Admit and anticoagulate; LMWH rather than UFH if a parenteral agent is needed (class 1). Measure at least one cardiac biomarker and lactate, and image the RV (each class 1). PE response team assessment (class 1). ';
-  const dAll='Anticoagulate, LMWH rather than UFH if parenteral (class 1), with close haemodynamic monitoring. PE response team assessment (class 1). Systemic thrombolysis, catheter-directed thrombolysis, mechanical thrombectomy or surgical embolectomy may be considered (class 2b). Cautious volume expansion may be considered (class 2b).';
+  const cAll='Admit and initiate LMWH (class 1). Measure at least one cardiac biomarker and lactate, and image the RV (each class 1). PE response team assessment (class 1). ';
+  const dAll='Initiate LMWH (class 1), with close haemodynamic monitoring. PE response team assessment (class 1). Systemic thrombolysis, catheter-directed thrombolysis, mechanical thrombectomy or surgical embolectomy may be considered (class 2b). Cautious volume expansion may be considered (class 2b).';
   const aha={
-    A:'Outpatient treatment is reasonable in selected patients (class 2a). Advanced therapies are not indicated (systemic thrombolysis is class 3: harm). The evidence on anticoagulating incidental PE, especially isolated subsegmental PE, is still developing: decide with the clot location, the cause and the bleeding risk.',
-    B1:'Oral anticoagulation alone; a DOAC is preferred over a vitamin K antagonist in most patients. Outpatient treatment is reasonable in selected patients (class 2a). Advanced therapies are not indicated.',
+    A:'Initiate a DOAC (class 1). Outpatient treatment is reasonable in selected patients (class 2a). Advanced therapies are not indicated (systemic thrombolysis is class 3: harm).',
+    B1:'Initiate a DOAC (class 1); a vitamin K antagonist remains appropriate in antiphospholipid syndrome and advanced liver disease. Outpatient treatment is reasonable in selected patients (class 2a). Advanced therapies are not indicated.',
     C1:cAll+'Anticoagulation alone: systemic thrombolysis is class 3 (harm); catheter-directed thrombolysis, mechanical thrombectomy and surgical embolectomy are class 3 (no benefit).',
     C2:cAll+'Systemic thrombolysis is class 3 (harm). The benefit of catheter-directed thrombolysis or mechanical thrombectomy is unclear (class 2b). Surgical embolectomy is class 3 (no benefit).',
     C3:cAll+'The benefit of systemic thrombolysis, catheter-directed thrombolysis or mechanical thrombectomy is unclear (class 2b). Surgical embolectomy is class 3 (no benefit).',
@@ -1726,8 +1726,8 @@ interpret(r){
     D1:dAll,
     D2:dAll+' Vasopressor or inotrope support (class 1).',
     D:dAll+' Category set by the respiratory status (more than 6 L/min or non-rebreather).',
-    E1:'PE response team now (class 1). Vasopressor or inotrope support (class 1). Reperfusion is reasonable (class 2a): systemic thrombolysis, catheter-directed thrombolysis, mechanical thrombectomy or surgical embolectomy. LMWH rather than UFH if parenteral anticoagulation is needed (class 1). Do not transfer to another hospital before stabilisation.',
-    E2:'PE response team now (class 1). Vasopressor or inotrope support (class 1). Systemic thrombolysis is reasonable (class 2a). VA-ECMO is reasonable for refractory shock (class 2a). Surgical embolectomy is not recommended over other advanced therapies unless the patient is on mechanical circulatory support (class 3: no benefit).',
+    E1:'PE response team now (class 1). Initiate LMWH (class 1). Vasopressor or inotrope support (class 1). Reperfusion is reasonable (class 2a): systemic thrombolysis, catheter-directed thrombolysis, mechanical thrombectomy or surgical embolectomy. Do not transfer to another hospital before stabilisation.',
+    E2:'PE response team now (class 1). Initiate LMWH or UFH (class 1). Vasopressor or inotrope support (class 1). Systemic thrombolysis is reasonable (class 2a). VA-ECMO is reasonable for refractory shock (class 2a). Surgical embolectomy is not recommended over other advanced therapies unless the patient is on mechanical circulatory support (class 3: no benefit).',
     E:'Respiratory failure needing NIV or invasive ventilation places the patient in category E (E-R). PE response team now (class 1). Reperfusion and the support strategy are decided with the team; avoid intubation where possible and expect haemodynamic collapse at induction.'
   };
   aha.B2=aha.B1;
