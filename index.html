@@ -236,6 +236,10 @@ button{cursor:pointer;border:none;background:none}
 .chk i{color:#000}
 :root.light .sc-cat{filter:brightness(.6) saturate(1.6)}
 :root.light .chk i{color:#fff}
+/* iPhone: keep the bars clear of the status bar / notch and the home indicator */
+.topbar,.detail-topbar{padding-top:calc(12px + env(safe-area-inset-top,0px));padding-left:calc(16px + env(safe-area-inset-left,0px));padding-right:calc(16px + env(safe-area-inset-right,0px))}
+.list-view,.detail-scroll{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+.modal{padding-bottom:calc(36px + env(safe-area-inset-bottom,0px))}
 </style>
 </head>
 <body>
