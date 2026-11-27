@@ -1624,13 +1624,16 @@ interpret(r){
 ref:'Creager MA et al. 2026 AHA/ACC/ACCP/ACEP/CHEST/SCAI/SHM/SIR/SVM/SVN Guideline for the Evaluation and Management of Acute Pulmonary Embolism in Adults. Circulation 2026. doi:10.1161/CIR.0000000000001415. Konstantinides SV et al. Eur Heart J 2020;41:543–603 (ESC 2019).',
 fields:[
   {type:'sel',id:'pes_sx',label:'Presentation',opts:['Symptomatic PE','Incidental and asymptomatic PE']},
-  {type:'sel',id:'pes_hemo',label:'Haemodynamic status (choose the most severe)',sub:'Hypoperfusion markers for normotensive shock, any one: lactate >2 mmol/L, acute kidney injury, urine output <0.5 mL/kg/h, mental status change, cardiac index <2.2 L/min/m², MAP <60 mmHg, or a raised shock score (SCAI stage, CPES).',opts:[
-    'Stable: no hypotension, no hypoperfusion',
+  {type:'sel',id:'pes_hemo',label:'Blood pressure (choose the most severe)',opts:[
+    'Normal: no hypotension',
     'Transient hypotension: SBP <90 or fall >40 mmHg for <15 min, or responding to IV fluids',
-    'Normotensive shock: a hypoperfusion marker without sustained hypotension',
     'Persistent or recurrent hypotension / cardiogenic shock',
     'Refractory cardiogenic shock, or cardiac arrest',
   ]},
+  {type:'num',id:'pes_lac',label:'Lactate (mmol/L)',sub:'Above 2 mmol/L is a hypoperfusion marker (normotensive shock). Leave blank if not measured.',min:0.1,max:30,opt:true},
+  {type:'chk',id:'pes_aki',label:'Hypoperfusion: acute kidney injury, or urine output <0.5 mL/kg/h',sub:'',pts:0},
+  {type:'chk',id:'pes_ms',label:'Hypoperfusion: mental status change',sub:'',pts:0},
+  {type:'chk',id:'pes_ci',label:'Hypoperfusion: cardiac index <2.2 L/min/m², MAP <60 mmHg, or raised shock score',sub:'SCAI stage or CPES score',pts:0},
   {type:'sel',id:'pes_pesi',label:'Clinical severity score',opts:['Low: PESI ≤85 (class I–II), sPESI 0, or Bova ≤4','Elevated: PESI >85 (class III–V), sPESI ≥1, or Bova >4']},
   {type:'sel',id:'pes_rv',label:'Right ventricle on echo or CT',opts:['Normal RV size and function','Abnormal RV size or function','Not assessed']},
   {type:'sel',id:'pes_trop',label:'Troponin',opts:['Normal','Elevated','Not measured']},
@@ -1646,7 +1649,11 @@ calc(v){
   const trop=v.pes_trop==='Elevated',bnp=v.pes_bnp==='Elevated';
   const elevated=(v.pes_pesi||'').startsWith('Elevated');
   const incidental=(v.pes_sx||'').startsWith('Incidental');
-  const H=hemo.startsWith('Refractory')?4:hemo.startsWith('Persistent')?3:hemo.startsWith('Normotensive')?2:hemo.startsWith('Transient')?1:0;
+  const hasLac=v.pes_lac!==undefined&&v.pes_lac!=='';
+  const lacHigh=hasLac&&+v.pes_lac>2;
+  const hypo=lacHigh||!!v.pes_aki||!!v.pes_ms||!!v.pes_ci;
+  // D2 (normotensive shock) = a hypoperfusion marker without sustained hypotension
+  const H=hemo.startsWith('Refractory')?4:hemo.startsWith('Persistent')?3:hypo?2:hemo.startsWith('Transient')?1:0;
   // ESC 2019: high risk = haemodynamic instability; RV + troponin split the intermediate group
   let escNum,escClass;
   if(H>=3){escNum=4;escClass='High risk';}
@@ -1663,10 +1670,11 @@ calc(v){
   else aha='C1';
   const canR='CDE'.includes(aha[0]);
   const missing=[];
+  if(!hasLac)missing.push('lactate');
   if(rv==='Not assessed')missing.push('RV imaging');
   if(v.pes_trop==='Not measured'&&v.pes_bnp==='Not measured')missing.push('a cardiac biomarker');
   else if(v.pes_trop==='Not measured')missing.push('troponin (needed for the ESC class)');
-  return{score:escNum,max:4,extra:{escClass,aha:aha+(v.pes_resp&&canR?'R':''),cat:aha[0],discord,rLow:!!v.pes_resp&&!canR,incidental,missing,cancer:!!v.pes_cancer,anticoag:!!v.pes_anticoag}};
+  return{score:escNum,max:4,extra:{escClass,aha:aha+(v.pes_resp&&canR?'R':''),cat:aha[0],discord,rLow:!!v.pes_resp&&!canR,incidental,missing,lac:hasLac?+v.pes_lac:null,lacHigh,cancer:!!v.pes_cancer,anticoag:!!v.pes_anticoag}};
 },
 hero(r){return[r.extra.aha,'AHA/ACC 2026 clinical category'];},
 interpret(r){
@@ -1689,6 +1697,7 @@ interpret(r){
   const rec='<strong>AHA/ACC 2026, category '+e.aha+':</strong> '+aha+'<br><br><strong>ESC 2019, '+e.escClass.toLowerCase()+':</strong> '+esc;
   const notes=[];
   if(e.missing.length)notes.push('Not yet assessed: '+e.missing.join(' and ')+'. A missing test is counted as normal here, so the category may be underestimated.');
+  if(e.lac!==null)notes.push('Lactate '+e.lac+' mmol/L: '+(e.lacHigh?'above 2, counted as a hypoperfusion marker.':'not above 2.'));
   if(e.discord)notes.push('The severity score is low but the RV or a biomarker is abnormal. AHA/ACC categories are assigned by the most severe indicator, and ESC classes this patient as intermediate risk: do not manage as category B without review.');
   if(e.rLow)notes.push('The respiratory modifier applies to categories C to E. Respiratory compromise with a low severity score is unusual: recheck the score (sPESI and PESI count SpO₂ <90%).');
   if(c==='D'&&r.score<3)notes.push('ESC 2019 has no class for transient hypotension or normotensive shock, so its class understates this patient. Manage by the AHA/ACC category.');
