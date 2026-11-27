@@ -1657,9 +1657,9 @@ fields:[
   {type:'sel',id:'pes_clot',label:'Most proximal clot',opts:['Subsegmental only','Segmental or more proximal']},
   {type:'sel',id:'pes_resp',label:'Respiratory status (modifier R) — choose the most severe',opts:[
     'None of the below',
-    'SpO₂ <90%, respiratory rate ≥30/min, or any supplemental oxygen',
+    'O₂ saturation <90%, respiratory rate ≥30/min, or need for supplemental oxygen',
     'More than 6 L/min nasal cannula, or non-rebreather mask',
-    'Respiratory failure needing NIV or invasive ventilation',
+    'Hypoxaemic or ventilatory failure (needing NIV or invasive ventilation)',
   ]},
   {type:'chk',id:'pes_cancer',label:'Active malignancy',sub:'',pts:0},
   {type:'chk',id:'pes_anticoag',label:'PE occurred on therapeutic anticoagulation',sub:'',pts:0},
@@ -1733,7 +1733,7 @@ interpret(r){
   aha.B2=aha.B1;
   const rec='<strong>AHA/ACC 2026, category '+e.aha+':</strong> '+aha[s]+'<br><br><strong>ESC 2019, '+e.escClass.toLowerCase()+':</strong> '+esc;
   const notes=[];
-  if(e.respUp)notes.push('The respiratory status places this patient in a higher category than the haemodynamic and clinical findings alone ('+e.haem+'). The final category is the higher of the two. The label "'+e.aha+'" follows the guideline text for E-R; check the exact notation for C and D against Figure 2.');
+  if(e.respUp)notes.push('The respiratory status places this patient in a higher category than the haemodynamic and clinical findings alone ('+e.haem+'). The final category is the higher of the two. In Figure 2 the modifier R sits within each of categories C, D and E; when the respiratory status alone sets the category, the subcategory (1–3) is not assigned and the label is shown as "'+e.aha+'".');
   if(e.missing.length)notes.push('Not yet assessed: '+e.missing.join(' and ')+'. A missing test is counted as normal here, so the category may be underestimated.');
   if(e.lac!==null)notes.push('Lactate '+e.lac+' mmol/L: '+(e.lacHigh?'above 2, counted as a hypoperfusion marker.':'not above 2.'));
   if(e.oneMarker)notes.push('D2 rests on a single hypoperfusion marker. It counts only if it is persistent and attributable to the PE; repeat it and exclude another cause.');
@@ -1742,7 +1742,7 @@ interpret(r){
   if(e.incidental&&e.haem!=='A')notes.push('Haemodynamic findings override the incidental presentation.');
   if(e.cancer)notes.push('Active malignancy: choose the anticoagulant by cancer-associated VTE guidance (DOAC or LMWH according to bleeding risk and drug interactions).');
   if(e.anticoag)notes.push('PE on therapeutic anticoagulation: check adherence and dosing, and look for malignancy, antiphospholipid syndrome and HIT.');
-  notes.push('Subcategories: B1 subsegmental, B2 non-subsegmental; C1 normal RV and biomarkers, C2 abnormal RV or ≥1 abnormal biomarker, C3 abnormal RV and ≥1 abnormal biomarker (biomarkers = troponin, BNP); D1 transient hypotension, D2 normotensive shock; E1 persistent hypotension or cardiogenic shock, E2 refractory shock or cardiac arrest. Respiratory modifier: C = SpO₂ <90%, RR ≥30 or any oxygen; D = more than 6 L/min or non-rebreather; E = NIV or invasive ventilation. The two guidelines differ on the anticoagulant and on first-line reperfusion in unstable PE; follow local PERT policy.');
+  notes.push('Subcategories: B1 subsegmental, B2 non-subsegmental; C1 normal RV and biomarkers, C2 abnormal RV or ≥1 abnormal biomarker, C3 abnormal RV and ≥1 abnormal biomarker (biomarkers = troponin, BNP); D1 transient hypotension, D2 normotensive shock; E1 persistent hypotension or cardiogenic shock, E2 refractory shock or cardiac arrest. Respiratory modifier (Figure 2): C = O₂ saturation <90%, RR ≥30 or need for supplemental oxygen; D = more than 6 L nasal cannula or a non-rebreather mask; E = hypoxaemic or ventilatory failure. The two guidelines differ on the anticoagulant and on first-line reperfusion in unstable PE; follow local PERT policy.');
   return out(c==='E'||c==='D'||s==='C3'?'r':c==='C'||e.discord?'a':'g','Category '+e.aha+(e.discord?' (discordant)':''),mort,rec,notes.join(' '));
 }},
 
