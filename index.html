@@ -234,6 +234,7 @@ button{cursor:pointer;border:none;background:none}
 .num-field.invalid{border-color:var(--red)}
 .num-field.invalid input{color:var(--red)}
 .chk i{color:#000}
+.item.confirm{margin-top:10px;border-style:dashed}
 :root.light .sc-cat{filter:brightness(.6) saturate(1.6)}
 :root.light .chk i{color:#fff}
 /* iPhone: keep the bars clear of the status bar / notch and the home indicator */
@@ -312,13 +313,13 @@ ref:'Knaus WA et al. Crit Care Med 1985;13:818–829.',
 hero(r){return[r.score,'/ 71 points — mortality bands are approximate, non-operative patients'];},
 fields:[
   {type:'num',id:'age',label:'Age (years)',min:0,max:120},
-  {type:'num',id:'temp',label:'Temperature (°C)',min:20,max:45},
+  {type:'num',id:'temp',label:'Core temperature (°C)',min:20,max:45},
   {type:'num',id:'map',label:'Mean Arterial Pressure (mmHg)',min:0,max:250},
   {type:'num',id:'hr',label:'Heart Rate (bpm)',min:0,max:300},
   {type:'num',id:'rr',label:'Respiratory Rate (/min)',min:0,max:80},
   {type:'num',id:'fio2',label:'FiO₂ (%)',min:21,max:100},
   {type:'num',id:'pao2',label:'PaO₂ (mmHg) — if FiO₂ < 50%',min:0,max:700,opt:v=>+v.fio2>=50},
-  {type:'num',id:'aado2',label:'A-aDO₂ — if FiO₂ ≥ 50%',min:0,max:1000,opt:v=>!(+v.fio2>=50)},
+  {type:'num',id:'aado2',label:'A-aDO₂ (mmHg) — if FiO₂ ≥ 50%',min:0,max:1000,opt:v=>!(+v.fio2>=50)},
   {type:'num',id:'ph',label:'Arterial pH',min:6.5,max:8},
   {type:'num',id:'na',label:'Serum Na (mEq/L)',min:100,max:200},
   {type:'num',id:'k',label:'Serum K (mEq/L)',min:1,max:10},
@@ -349,7 +350,7 @@ calc(v){
   // Oxygenation
   const fio2=+v.fio2||0;
   if(fio2>=50){const aa=+v.aado2||0;if(aa>=500)s+=4;else if(aa>=350)s+=3;else if(aa>=200)s+=2;}
-  else{const po2=+v.pao2||0;if(po2<55)s+=4;else if(po2<61)s+=3;else if(po2<71)s+=1;}
+  else{const po2=+v.pao2||0;if(po2<55)s+=4;else if(po2<=60)s+=3;else if(po2<=70)s+=1;}
   // pH
   const ph=+v.ph||0;
   if(ph>=7.7||ph<7.15)s+=4;else if(ph>=7.6||ph<7.25)s+=3;else if(ph<7.33)s+=2;else if(ph>=7.5)s+=1;
@@ -378,32 +379,28 @@ calc(v){
 },
 interpret(r){
   const s=r.score;
-  if(s<=4)return{risk:'Low',mort:'<4%',color:'#4ADE80',bg:'#4ADE8022',rec:'Low severity. Standard ICU monitoring. Reassess daily.'};
-  if(s<=9)return{risk:'Low-Moderate',mort:'~8%',color:'#4ADE80',bg:'#4ADE8022',rec:'Low-moderate severity. Optimize organ support. Daily reassessment.'};
-  if(s<=14)return{risk:'Moderate',mort:'~15%',color:'#F5A623',bg:'#F5A62322',rec:'Moderate severity. Consider goals-of-care discussion. Optimize supportive care.'};
-  if(s<=19)return{risk:'Moderate-High',mort:'~25%',color:'#F5A623',bg:'#F5A62322',rec:'Significant mortality risk. ICU-level organ support. Early specialist involvement.'};
-  if(s<=24)return{risk:'High',mort:'~40%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'High mortality risk. Full resuscitation measures unless contraindicated. Consider palliative discussion.'};
-  if(s<=29)return{risk:'Very High',mort:'~55%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Very high mortality risk. Goals-of-care discussion essential.'};
-  return{risk:'Critical',mort:'>75%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Critical severity. Mortality extremely high. Immediate senior review and family discussion.'};
+  const t=[[4,'~4%','~1%'],[9,'~8%','~3%'],[14,'~15%','~7%'],[19,'~24%','~12%'],[24,'~40%','~30%'],[29,'~55%','~35%'],[34,'~73%','~73%'],[71,'~85%','~88%']].find(x=>s<=x[0]);
+  const x='Approximate hospital mortality from the original cohort: non-operative '+t[1]+', postoperative '+t[2]+'. The published prediction also depends on the admission diagnosis; these bands are a guide only. Use the worst value of each variable in the first 24 hours of ICU admission.';
+  return out(s<=9?'g':s<=19?'a':'r','APACHE II '+s,'Mortality '+t[1]+' (non-operative)','APACHE II score '+s+'.',x);
 }},
 
 // ── BISAP ──────────────────────────────────────
 {id:'bisap',name:'BISAP',desc:'Bedside Index of Severity in Acute Pancreatitis',cat:'GI',catColor:'#F5A623',catBg:'#F5A62322',
-ref:'Wu BU et al. Arch Intern Med 2008;168:1619–1625.',
+ref:'Wu BU, Johannes RS, Sun X, et al. Gut 2008;57:1698–1703.',
 fields:[
   {type:'chk',id:'bun_bisap',label:'BUN > 25 mg/dL',sub:'',pts:1},
-  {type:'chk',id:'ms_bisap',label:'Impaired mental status',sub:'GCS < 15 or disorientation',pts:1},
-  {type:'chk',id:'sirs_bisap',label:'SIRS present',sub:'≥2 of: temp <36 or >38°C, HR>90, RR>20 or PaCO₂<32, WBC <4 or >12',pts:1},
+  {type:'chk',id:'ms_bisap',label:'Impaired mental status',sub:'Disorientation, lethargy, somnolence, stupor or coma (GCS <15)',pts:1},
+  {type:'chk',id:'sirs_bisap',label:'SIRS present',sub:'≥2 of: temp <36 or >38°C, HR >90, RR >20 or PaCO₂ <32, WBC <4 or >12 ×10⁹/L or >10% bands',pts:1},
   {type:'chk',id:'age_bisap',label:'Age > 60 years',sub:'',pts:1},
   {type:'chk',id:'pe_bisap',label:'Pleural effusion on imaging',sub:'',pts:1},
 ],
 calc(v){let s=0;['bun_bisap','ms_bisap','sirs_bisap','age_bisap','pe_bisap'].forEach(k=>{if(v[k])s++;});return{score:s,max:5};},
 interpret(r){
   const s=r.score;
-  if(s<=1)return{risk:'Low',mort:'<1%',color:'#4ADE80',bg:'#4ADE8022',rec:'Low risk pancreatitis. Supportive care: IV fluids, analgesia, NPO with early enteral reintroduction. Can likely be managed in general ward if clinically stable.'};
-  if(s<=2)return{risk:'Moderate',mort:'~2%',color:'#F5A623',bg:'#F5A62322',rec:'Moderate severity. Monitor closely. Aggressive IV fluid resuscitation (Ringer\'s lactate preferred). Nutritional support. Consider ICU step-down.'};
-  if(s<=3)return{risk:'High',mort:'~9%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'High risk. ICU admission warranted. CT abdomen to assess necrosis. GI/surgical consult. Avoid prophylactic antibiotics unless infected necrosis suspected.'};
-  return{risk:'Critical',mort:'>17%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Critical severity. ICU mandatory. High risk of organ failure and infected necrosis. Early endoscopy or intervention team involvement. Nutritional support via NJ tube.'};
+  const x='Observed mortality by score in the validation cohorts: 0: 0.1–0.2%, 1: 0.5–0.7%, 2: about 2%, 3: 5–8%, 4: 13–19%, 5: 22–27%. Calculate within the first 24 hours.';
+  if(s<=1)return out('g','Low Risk','Mortality <1%','BISAP 0–1: low risk. Moderate, goal-directed fluid resuscitation with Ringer\'s lactate, analgesia and early oral feeding as tolerated.',x);
+  if(s===2)return out('a','Intermediate','Mortality ~2%','BISAP 2: monitor closely for organ failure. Moderate, goal-directed fluid resuscitation and early enteral nutrition.',x);
+  return out('r','High Risk','Mortality ~5–8% at 3, 13–27% at 4–5','BISAP 3 or more: higher risk of organ failure and death. Monitored bed or ICU, goal-directed fluids, early enteral nutrition, and imaging if a complication is suspected. No prophylactic antibiotics.',x);
 }},
 
 // ── CAM-ICU ─────────────────────────────────────
@@ -469,14 +466,15 @@ interpret(r){
 
 // ── CPIS ────────────────────────────────────────
 {id:'cpis',name:'CPIS',desc:'Clinical Pulmonary Infection Score — VAP diagnosis',cat:'Infection',catColor:'#00D4AA',catBg:'#00D4AA22',
-ref:'Pugin J et al. Am Rev Respir Dis 1991;143:1121–1129.',
+ref:'Singh N et al. Am J Respir Crit Care Med 2000;162:505–511 (modified CPIS). Pugin J et al. Am Rev Respir Dis 1991;143:1121–1129. Kalil AC et al. Clin Infect Dis 2016;63:e61–e111.',
 fields:[
-  {type:'sel',id:'cp_temp',label:'Temperature',opts:['36.5–38.4°C (0pts)','38.5–38.9°C (1pt)','≤36 or ≥39°C (2pts)']},
+  {type:'sel',id:'cp_temp',label:'Temperature',sub:'36.1–36.4°C is not assigned in the published table; score it 0.',opts:['36.5–38.4°C (0pts)','38.5–38.9°C (1pt)','≤36 or ≥39°C (2pts)']},
   {type:'sel',id:'cp_wbc',label:'WBC (×10³/µL)',opts:['4–11 (0pts)','<4 or >11 (1pt)','<4 or >11 + bands ≥50% (2pts)']},
   {type:'sel',id:'cp_sec',label:'Tracheal secretions',opts:['None (0pts)','Non-purulent (1pt)','Purulent (2pts)']},
   {type:'sel',id:'cp_ox',label:'Oxygenation: PaO₂/FiO₂',opts:['>240 or ARDS (0pts)','≤240 and no ARDS (2pts)']},
   {type:'sel',id:'cp_xr',label:'Chest X-ray',opts:['No infiltrate (0pts)','Diffuse/patchy infiltrate (1pt)','Localised infiltrate (2pts)']},
-  {type:'sel',id:'cp_cx',label:'Semiquantitative culture',opts:['No growth (0pts)','Low (1pt)','Moderate/heavy growth (2pts)']},
+  {type:'sel',id:'cp_prog',label:'Progression of pulmonary infiltrate — 72-hour score only',opt:true,opts:['No progression (0pts)','Progression, after excluding heart failure and ARDS (2pts)']},
+  {type:'sel',id:'cp_cx',label:'Tracheal aspirate culture (semiquantitative) — 72-hour score only',opt:true,opts:['No growth, or rare / light growth (0pts)','Moderate or heavy growth of pathogenic bacteria (1pt)','Moderate or heavy growth and the same bacteria on Gram stain (2pts)']},
 ],
 calc(v){
   let s=0;
@@ -485,12 +483,12 @@ calc(v){
   if(v.cp_sec?.includes('1pt'))s+=1;else if(v.cp_sec?.includes('2pts'))s+=2;
   if(v.cp_ox?.includes('2pts'))s+=2;
   if(v.cp_xr?.includes('1pt'))s+=1;else if(v.cp_xr?.includes('2pts'))s+=2;
-  if(v.cp_cx?.includes('1pt'))s+=1;else if(v.cp_cx?.includes('2pts'))s+=2;
-  return{score:s,max:12};
+  s+=P(v.cp_cx)+P(v.cp_prog);
+  return{score:s,max:14,extra:{full:!!v.cp_cx&&!!v.cp_prog}};
 },
 interpret(r){
   const s=r.score;
-  const x='ATS/IDSA 2016 suggests using clinical criteria alone, rather than CPIS plus clinical criteria, to decide whether to start antibiotics for suspected VAP. The score is more useful for reassessment at 72 hours.';
+  const x=(r.extra.full?'72-hour score (7 items). ':'Baseline score: culture and progression not both entered. ')+'ATS/IDSA 2016 suggests using clinical criteria alone, rather than CPIS plus clinical criteria, to decide whether to start antibiotics for suspected VAP. The score is more useful for reassessment at 72 hours.';
   if(s<=6)return out('g','VAP Less Likely','CPIS ≤6','CPIS 6 or below: VAP less likely. If the score stays at 6 or below at 72 hours and cultures are negative, consider stopping antibiotics.',x);
   return out('r','VAP Likely','CPIS >6','CPIS above 6: suggests VAP. Obtain lower respiratory tract cultures and treat according to the local antibiogram and MDR risk factors. Reassess at 48–72 hours and de-escalate on culture results.',x);
 }},
@@ -508,21 +506,21 @@ fields:[
 calc(v){let s=0;['cb_c','cb_u','cb_r','cb_b','cb_65'].forEach(k=>{if(v[k])s++;});return{score:s,max:5};},
 interpret(r){
   const s=r.score;
-  if(s<=1)return{risk:'Low Severity',mort:'<3%',color:'#4ADE80',bg:'#4ADE8022',rec:'Low severity CAP. Consider outpatient treatment if social circumstances allow. Amoxicillin 500 mg TID PO for 5 days. Review at 24–48h.'};
-  if(s===2)return{risk:'Moderate Severity',mort:'~9%',color:'#F5A623',bg:'#F5A62322',rec:'Moderate severity CAP. Hospital admission recommended. Amoxicillin + clarithromycin (or doxycycline if penicillin-allergic). Consider short supervised outpatient therapy with close follow-up.'};
-  if(s===3)return{risk:'Severe',mort:'~17%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Severe CAP. Hospital admission. Consider HDU/ICU. IV co-amoxiclav + clarithromycin (or levofloxacin monotherapy). Cover atypicals.'};
-  return{risk:'Very Severe',mort:'>40%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Very severe CAP. ICU admission. IV piperacillin-tazobactam + azithromycin (or respiratory fluoroquinolone). Add oseltamivir if influenza suspected. Consider steroids in septic shock.'};
+  const x='Derivation-cohort 30-day mortality by score: 0: 0.7%, 1: 3.2%, 2: 13%, 3: 17%, 4: 41.5%, 5: 57%. The score supports, and does not replace, the site-of-care decision; ICU admission is better judged by the ATS/IDSA severe CAP criteria.';
+  if(s<=1)return out('g','Low Severity','Mortality <3%','CURB-65 0–1: low severity. Home treatment is usually appropriate if there is no other reason for admission.',x);
+  if(s===2)return out('a','Moderate Severity','Mortality ~9–13%','CURB-65 2: moderate severity. Consider hospital admission.',x);
+  return out('r','High Severity','Mortality 15–40% or more','CURB-65 3–5: high severity. Admit and assess for ICU care. Beta-lactam plus macrolide is the standard empirical combination; widen the cover only for specific MRSA or Pseudomonas risk factors.',x);
 }},
 
 // ── DIC SCORE ───────────────────────────────────
 {id:'dic',name:'DIC Score (ISTH)',desc:'International Society on Thrombosis and Haemostasis',cat:'Haematology',catColor:'#FF5A5A',catBg:'#FF5A5A22',
 ref:'Taylor FB et al. Thromb Haemost 2001;86:1327–1330.',
 fields:[
-  {type:'sel',id:'dic_plt',label:'Platelet count',opts:['>100 (0pts)','50–100 (1pt)','<50 (2pts)']},
+  {type:'sel',id:'dic_plt',label:'Platelet count (×10⁹/L)',opts:['>100 (0pts)','50–100 (1pt)','<50 (2pts)']},
   {type:'sel',id:'dic_fibdp',label:'Fibrin-related markers (D-dimer / FDP)',opts:['No increase (0pts)','Moderate increase (2pts)','Strong increase (3pts)']},
   {type:'sel',id:'dic_pt',label:'Prothrombin time prolongation',opts:['<3 sec (0pts)','3–6 sec (1pt)','>6 sec (2pts)']},
   {type:'sel',id:'dic_fib',label:'Fibrinogen level',opts:['>1 g/L (0pts)','≤1 g/L (1pt)']},
-  {type:'chk',id:'dic_und',label:'Underlying condition known to be associated with DIC',sub:'Sepsis, trauma, malignancy, obstetric complication',pts:0},
+  {type:'sel',id:'dic_und',label:'Underlying disorder known to be associated with DIC (sepsis, trauma, malignancy, obstetric complication…)',opts:['Yes','No']},
 ],
 calc(v){
   let s=0;
@@ -530,12 +528,12 @@ calc(v){
   if(v.dic_fibdp?.includes('2pts'))s+=2;else if(v.dic_fibdp?.includes('3pts'))s+=3;
   if(v.dic_pt?.includes('1pt'))s+=1;else if(v.dic_pt?.includes('2pts'))s+=2;
   if(v.dic_fib?.includes('1pt'))s+=1;
-  return{score:s,max:8};
+  return{score:s,max:8,extra:{und:v.dic_und==='Yes'}};
 },
 interpret(r){
-  const s=r.score;
-  if(s<5)return{risk:'Non-overt DIC',mort:'Compatible',color:'#F5A623',bg:'#F5A62322',rec:'Score <5: compatible with non-overt DIC. Repeat scoring daily. Treat underlying condition aggressively. Monitor CBC, coagulation profile, and fibrinogen every 12–24h.'};
-  return{risk:'Overt DIC',mort:'DIC likely',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Score ≥5: overt DIC. Treat underlying cause. If active bleeding: FFP 15–20 mL/kg, cryoprecipitate if fibrinogen <1.5 g/L, platelets if <50×10⁹/L. If thrombotic predominance without bleeding: consider LMWH at prophylactic/therapeutic dose. Avoid heparin if actively bleeding.'};
+  if(!r.extra.und)return out('n','Not Applicable','No underlying disorder','The ISTH algorithm is used only when a disorder known to be associated with DIC is present (sepsis, trauma, malignancy, obstetric complication, severe liver failure and others). Without one, do not use this score.');
+  if(r.score<5)return out('a','Not Overt DIC','Score <5','Score below 5: suggestive of, but not affirmative for, non-overt DIC. Repeat in 1–2 days and treat the underlying condition.');
+  return out('r','Overt DIC','Score ≥5','Score 5 or more: compatible with overt DIC. Treat the underlying cause and repeat the score daily. Blood products are for a bleeding patient or before an invasive procedure, not for laboratory values alone: platelets, plasma, and fibrinogen replacement when fibrinogen stays low. Continue VTE prophylaxis unless there is bleeding or severe thrombocytopenia.');
 }},
 
 // ── FOUR SCORE ──────────────────────────────────
@@ -554,11 +552,9 @@ calc(v){
 },
 interpret(r){
   const s=r.score;
-  if(s>=13)return{risk:'Mild',mort:'Low',color:'#4ADE80',bg:'#4ADE8022',rec:'Mild impairment. Close neurological monitoring. Identify and treat reversible causes.'};
-  if(s>=9)return{risk:'Moderate',mort:'Moderate',color:'#F5A623',bg:'#F5A62322',rec:'Moderate impairment. Full ICU support. Neurology/neurosurgery consult. CT brain. Consider EEG to exclude non-convulsive status.'};
-  if(s>=5)return{risk:'Severe',mort:'High',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Severe impairment. Aggressive management of raised ICP if suspected. Airway protection essential. Goals-of-care discussion.'};
-  if(s>0)return{risk:'Coma',mort:'Very High',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Deep coma. Score 1–4 with absent brainstem reflexes predicts poor outcome. Consider prognostication workup: EEG, SSEP, MRI brain at 72h post-arrest.'};
-  return{risk:'Brain Death Suspected',mort:'Near 100%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'FOUR Score 0: absent all reflexes and apnea. Brain death protocol may be applicable. Formal brain death determination requires two clinical examinations ± confirmatory test.'};
+  const x='The FOUR score has no validated severity bands. Lower scores are associated with higher mortality; report the four components. Sedation, neuromuscular blockade, hypothermia and metabolic disturbance lower the score.';
+  if(s===0)return out('r','FOUR 0','No response in any component','FOUR 0: no eye, motor, brainstem or respiratory response. Exclude confounders (sedatives, neuromuscular blockers, hypothermia, severe metabolic disturbance) before any conclusion. Death by neurological criteria is determined only by the national protocol.',x);
+  return out(s>=13?'g':s>=9?'a':'r','FOUR '+s,'Range 0–16','FOUR score '+s+' of 16.',x);
 }},
 
 // ── GCS ─────────────────────────────────────────
@@ -604,11 +600,11 @@ interpret(r){
 ref:'Pisters R et al. Chest 2010;138:1093–1100.',
 fields:[
   {type:'chk',id:'hb_h',label:'Hypertension',sub:'Uncontrolled, SBP >160 mmHg',pts:1},
-  {type:'chk',id:'hb_a1',label:'Abnormal renal function',sub:'Dialysis, transplant, Cr >200 µmol/L',pts:1},
+  {type:'chk',id:'hb_a1',label:'Abnormal renal function',sub:'Dialysis, transplant, creatinine ≥200 µmol/L (2.26 mg/dL)',pts:1},
   {type:'chk',id:'hb_a2',label:'Abnormal liver function',sub:'Cirrhosis or bilirubin >2× + ALT/AST/ALP >3×',pts:1},
   {type:'chk',id:'hb_s',label:'Stroke history',sub:'',pts:1},
   {type:'chk',id:'hb_b',label:'Bleeding history or predisposition',sub:'Anaemia or bleeding diathesis',pts:1},
-  {type:'chk',id:'hb_l',label:'Labile INR',sub:'Unstable / high INR or <60% time in therapeutic range',pts:1},
+  {type:'chk',id:'hb_l',label:'Labile INR',sub:'Only if on a vitamin K antagonist: unstable or high INR, or <60% time in therapeutic range',pts:1},
   {type:'chk',id:'hb_e',label:'Elderly',sub:'Age >65 years',pts:1},
   {type:'chk',id:'hb_d1',label:'Drugs: antiplatelet agents or NSAIDs',sub:'',pts:1},
   {type:'chk',id:'hb_d2',label:'Alcohol (≥8 drinks/week)',sub:'',pts:1},
@@ -638,16 +634,17 @@ calc(v){
 },
 interpret(r){
   const s=r.score;
-  if(s<=3)return{risk:'Low Risk',mort:'MACE <2%',color:'#4ADE80',bg:'#4ADE8022',rec:'Low risk. Early discharge with follow-up can be considered. No immediate cath lab activation. Serial troponins to rule out late rise.'};
-  if(s<=6)return{risk:'Moderate Risk',mort:'MACE ~12%',color:'#F5A623',bg:'#F5A62322',rec:'Moderate risk. Admit for observation. Serial ECGs and troponins. Cardiology referral. Stress testing or non-invasive imaging within 72h.'};
-  return{risk:'High Risk',mort:'MACE >50%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'High risk. Early invasive strategy recommended. Dual antiplatelet therapy (aspirin + P2Y12). Anticoagulation. Cardiology for urgent catheterization.'};
+  const x='HEART estimates the 6-week risk of a major adverse cardiac event in emergency patients with chest pain. It does not diagnose acute coronary syndrome.';
+  if(s<=3)return out('g','Low Risk','MACE ~1–2%','HEART 0–3: low risk. Early discharge can be considered after serial troponin according to the local pathway.',x);
+  if(s<=6)return out('a','Moderate Risk','MACE ~12–17%','HEART 4–6: moderate risk. Admit for observation, serial ECG and troponin, and cardiology review.',x);
+  return out('r','High Risk','MACE ~50–65%','HEART 7–10: high risk. Admit, early cardiology review and an early invasive strategy. Give antithrombotic treatment as for acute coronary syndrome once that diagnosis is made.',x);
 }},
 
 // ── KDIGO AKI ────────────────────────────────────
 {id:'kdigo',name:'KDIGO AKI',desc:'AKI staging — Kidney Disease: Improving Global Outcomes',cat:'Renal',catColor:'#4A9EFF',catBg:'#4A9EFF22',
 ref:'KDIGO AKI Guideline. Kidney Int Suppl 2012;2:1–138.',
 fields:[
-  {type:'sel',id:'kd_cr',label:'Serum Creatinine (vs baseline)',opts:['<1.5× baseline and rise <0.3 mg/dL (no AKI)','1.5–1.9× baseline, or rise ≥0.3 mg/dL within 48 h (Stage 1)','2.0–2.9× baseline (Stage 2)','≥3.0× baseline, or creatinine ≥4.0 mg/dL (Stage 3)']},
+  {type:'sel',id:'kd_cr',label:'Serum Creatinine (vs baseline)',opts:['<1.5× baseline and rise <0.3 mg/dL (no AKI)','1.5–1.9× baseline within 7 days, or rise ≥0.3 mg/dL within 48 h (Stage 1)','2.0–2.9× baseline (Stage 2)','≥3.0× baseline, or creatinine ≥4.0 mg/dL with an acute rise (≥0.3 mg/dL or ≥1.5× baseline) (Stage 3)']},
   {type:'sel',id:'kd_uo',label:'Urine Output',opts:['≥0.5 mL/kg/h (no AKI)','<0.5 mL/kg/h for 6–12h (Stage 1)','<0.5 mL/kg/h for ≥12h (Stage 2)','<0.3 mL/kg/h for ≥24h OR anuria ≥12h (Stage 3)']},
   {type:'chk',id:'kd_rrt',label:'Renal Replacement Therapy initiated',sub:'Automatically classifies as Stage 3',pts:0},
 ],
@@ -685,7 +682,7 @@ fields:[
   {type:'sel',id:'ni_atax',label:'7. Limb Ataxia',opts:['0 – Absent','1 – Present in one limb','2 – Present in two limbs']},
   {type:'sel',id:'ni_sens',label:'8. Sensory',opts:['0 – Normal','1 – Mild–moderate loss','2 – Severe loss / absent']},
   {type:'sel',id:'ni_lang',label:'9. Best Language',opts:['0 – Normal','1 – Mild aphasia','2 – Severe aphasia','3 – Mute / global aphasia']},
-  {type:'sel',id:'ni_dysart',label:'10. Dysarthria',opts:['0 – Normal','1 – Mild–moderate slurring','2 – Severe / mute / intubated']},
+  {type:'sel',id:'ni_dysart',label:'10. Dysarthria',opts:['0 – Normal','1 – Mild–moderate: slurs some words, understood with difficulty','2 – Severe: unintelligible, or mute / anarthric','UN – Intubated or other physical barrier (not scored)']},
   {type:'sel',id:'ni_extinct',label:'11. Extinction/Inattention',opts:['0 – Normal','1 – Inattention to one modality','2 – Profound hemi-inattention']},
 ],
 calc(v){
@@ -695,16 +692,16 @@ calc(v){
 },
 interpret(r){
   const s=r.score;
-  if(s===0)return{risk:'No Stroke',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'Score 0: no neurological deficit.'};
-  if(s<=4)return{risk:'Minor Stroke',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'Minor stroke (1–4). IV thrombolysis is still indicated within the time window when the deficit is disabling. Admit for monitoring. Dual antiplatelets (aspirin + clopidogrel) for 21 days if not thrombolysed and no AF. Urgent MRI brain and MRA.'};
-  if(s<=15)return{risk:'Moderate Stroke',mort:'',color:'#F5A623',bg:'#F5A62322',rec:'Moderate stroke (5–15). IV tPA if within 4.5h of onset and no contraindications (alteplase 0.9 mg/kg, max 90 mg). Consider mechanical thrombectomy if large vessel occlusion up to 24h. Stroke unit admission.'};
+  if(s===0)return{risk:'NIHSS 0',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'NIHSS 0: no deficit measured by the scale. This does not exclude stroke; posterior circulation strokes can score 0.'};
+  if(s<=4)return{risk:'Minor Stroke',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'Minor stroke (1–4). IV thrombolysis is still indicated within the time window when the deficit is disabling. Admit for monitoring. Short-course dual antiplatelet therapy is for minor non-cardioembolic stroke (NIHSS 3 or less in the main trials) when not thrombolysed. Urgent MRI brain and MRA.'};
+  if(s<=15)return{risk:'Moderate Stroke',mort:'',color:'#F5A623',bg:'#F5A62322',rec:'Moderate stroke (5–15). IV tPA if within 4.5h of onset and no contraindications (alteplase 0.9 mg/kg, max 90 mg). Mechanical thrombectomy for a proven large vessel occlusion, up to 24 h in selected patients. Stroke unit admission.'};
   if(s<=20)return{risk:'Moderate-Severe Stroke',mort:'',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Moderate-severe stroke (16–20). IV tPA + mechanical thrombectomy if eligible. ICU or stroke unit. Monitor for cerebral edema and herniation. Avoid hypotension; BP <185/110 before thrombolysis.'};
-  return{risk:'Severe Stroke',mort:'High mortality',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Severe stroke (>20). Mechanical thrombectomy mainstay. Decompressive hemicraniectomy if malignant MCA infarct in selected patients ≤60 years. Goals-of-care discussion early.'};
+  return{risk:'Severe Stroke',mort:'',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Severe stroke (>20). Mechanical thrombectomy mainstay. Decompressive hemicraniectomy if malignant MCA infarct in selected patients ≤60 years. Goals-of-care discussion early.'};
 }},
 
 // ── PESI ─────────────────────────────────────────
 {id:'pesi',name:'PESI / sPESI',desc:'PE Severity Index — acute PE risk stratification',cat:'Pulmonary',catColor:'#4A9EFF',catBg:'#4A9EFF22',
-ref:'Aujesky D et al. Am J Respir Crit Care Med 2005;172:1041. Jiménez D et al. Arch Intern Med 2010.',
+ref:'Aujesky D et al. Am J Respir Crit Care Med 2005;172:1041–1046. Jiménez D et al. Arch Intern Med 2010;170:1383–1389.',
 fields:[
   {type:'num',id:'pe_age',label:'Age (years)',min:0,max:120},
   {type:'sel',id:'pe_sex',label:'Sex',opts:['Female','Male (+10 pts PESI)']},
@@ -749,7 +746,7 @@ fields:[
   {type:'chk',id:'ra_glu',label:'Glucose > 200 mg/dL (at admission)',sub:'',pts:1},
   {type:'chk',id:'ra_ldh',label:'LDH > 350 IU/L (at admission)',sub:'',pts:1},
   {type:'chk',id:'ra_ast',label:'AST > 250 IU/L (at admission)',sub:'',pts:1},
-  {type:'chk',id:'ra_hct',label:'Hematocrit drop > 10% (at 48h)',sub:'',pts:1},
+  {type:'chk',id:'ra_hct',label:'Hematocrit fall of more than 10 percentage points (at 48h)',sub:'',pts:1},
   {type:'chk',id:'ra_bun',label:'BUN rise > 5 mg/dL (at 48h)',sub:'',pts:1},
   {type:'chk',id:'ra_ca',label:'Calcium < 8 mg/dL (at 48h)',sub:'',pts:1},
   {type:'chk',id:'ra_pao2',label:'PaO₂ < 60 mmHg (at 48h)',sub:'',pts:1},
@@ -774,7 +771,7 @@ interpret(r){
 {id:'rifle',name:'RIFLE Criteria',desc:'AKI staging: Risk, Injury, Failure, Loss, ESRD',cat:'Renal',catColor:'#4A9EFF',catBg:'#4A9EFF22',
 ref:'Bellomo R et al. Crit Care 2004;8:R204–R212.',
 fields:[
-  {type:'sel',id:'rf_cr',label:'Serum Creatinine change',opts:['No change / <1.5× baseline','1.5× baseline increase — Risk','2× baseline increase — Injury','3× baseline OR Cr ≥4 mg/dL with acute rise — Failure']},
+  {type:'sel',id:'rf_cr',label:'Serum Creatinine change',opts:['<1.5× baseline','Increase to ≥1.5× baseline, or GFR fall >25% — Risk','Increase to ≥2× baseline, or GFR fall >50% — Injury','Increase to ≥3× baseline, GFR fall >75%, or creatinine ≥4 mg/dL with acute rise ≥0.5 mg/dL — Failure']},
   {type:'sel',id:'rf_uo',label:'Urine output',opts:['≥0.5 mL/kg/h — Normal','<0.5 mL/kg/h for >6h — Risk','<0.5 mL/kg/h for >12h — Injury','<0.3 mL/kg/h for 24h OR anuria ≥12h — Failure']},
   {type:'chk',id:'rf_loss',label:'Loss: Complete loss of renal function >4 weeks',sub:'',pts:0},
   {type:'chk',id:'rf_esrd',label:'ESRD: End-Stage Renal Disease (>3 months)',sub:'',pts:0},
@@ -795,9 +792,9 @@ calc(v){
 interpret(r){
   const stage=r.stageName||'None';
   if(stage==='None')return{risk:'No AKI',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'No AKI by RIFLE criteria. Continue nephroprotective care.'};
-  if(stage==='Risk')return{risk:'RIFLE — Risk',mort:'↑ Hospital mortality',color:'#F5A623',bg:'#F5A62322',rec:'RIFLE Risk: ≈5–10% in-hospital mortality above baseline. Optimize fluids. Avoid nephrotoxins. Hourly UO monitoring. Identify and treat precipitant.'};
-  if(stage==='Injury')return{risk:'RIFLE — Injury',mort:'↑↑ Hospital mortality',color:'#F5A623',bg:'#F5A62322',rec:'RIFLE Injury. Nephrology consult. Strict fluid balance. Evaluate for obstruction. Monitor K⁺, creatinine trend. Begin RRT planning if not improving.'};
-  if(stage==='Failure')return{risk:'RIFLE — Failure',mort:'↑↑↑ Hospital mortality (~50%)',color:'#FF5A5A',bg:'#FF5A5A22',rec:'RIFLE Failure. Urgent nephrology. RRT likely needed. Indications: volume overload, K⁺>6.5, pH<7.1, uremic encephalopathy. CRRT in hemodynamic instability; IHD if stable.'};
+  if(stage==='Risk')return{risk:'RIFLE — Risk',mort:'',color:'#F5A623',bg:'#F5A62322',rec:'RIFLE Risk. Optimize fluids. Avoid nephrotoxins. Hourly UO monitoring. Identify and treat precipitant.'};
+  if(stage==='Injury')return{risk:'RIFLE — Injury',mort:'',color:'#F5A623',bg:'#F5A62322',rec:'RIFLE Injury. Nephrology consult. Strict fluid balance. Evaluate for obstruction. Monitor K⁺, creatinine trend. Begin RRT planning if not improving.'};
+  if(stage==='Failure')return{risk:'RIFLE — Failure',mort:'Mortality rises with each RIFLE class',color:'#FF5A5A',bg:'#FF5A5A22',rec:'RIFLE Failure. Urgent nephrology. RRT likely needed. Indications: volume overload, K⁺>6.5, pH<7.1, uremic encephalopathy. CRRT in hemodynamic instability; IHD if stable.'};
   if(stage==='Loss')return{risk:'RIFLE — Loss',mort:'RRT-dependent >4 weeks',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Complete loss of kidney function >4 weeks. Long-term RRT planning. Renal replacement counseling. Transplant evaluation if recovery unlikely.'};
   return{risk:'RIFLE — ESRD',mort:'RRT-dependent >3 months',color:'#FF5A5A',bg:'#FF5A5A22',rec:'End-stage renal disease. Permanent RRT or transplant. Nephrology for long-term management.'};
 }},
@@ -880,15 +877,17 @@ calc(v){
 },
 interpret(r){
   const s=r.score;
-  if(s<=6)return{risk:'Low Mortality',mort:'<10%',color:'#4ADE80',bg:'#4ADE8022',rec:'SOFA ≤6: low mortality risk. Organ support as needed. Treat underlying cause. Reassess daily — the trend matters more than a single value. Sepsis-3: an acute rise of 2 or more points with infection defines sepsis.'};
-  if(s<=9)return{risk:'Moderate',mort:'~15–20%',color:'#F5A623',bg:'#F5A62322',rec:'SOFA 7–9: moderate organ failure. Optimize each failing system. qSOFA ≥2 suggests sepsis — culture-guided antibiotics, fluid resuscitation, vasopressors if MAP <65.'};
-  if(s<=12)return{risk:'High',mort:'~40–50%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'SOFA 10–12: significant multi-organ failure. Aggressive ICU management. Renal replacement if AKI Stage 3. Goals-of-care discussion.'};
-  return{risk:'Critical',mort:'>50%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'SOFA >12: severe multi-organ failure. Very high mortality. Full organ support unless futile. Urgent family meeting and palliative care involvement.'};
+  const x='Mortality figures are for the highest SOFA reached during the ICU stay (Ferreira 2001). The trend matters more than a single value. Sepsis-3: an acute rise of 2 or more points with infection defines sepsis. Vasopressor doses are in mcg/kg/min, given for at least 1 hour.';
+  if(s<=6)return out('g','SOFA 0–6','Mortality <10%','SOFA 0–6.',x);
+  if(s<=9)return out('a','SOFA 7–9','Mortality 15–20%','SOFA 7–9: moderate organ dysfunction.',x);
+  if(s<=12)return out('r','SOFA 10–12','Mortality 40–50%','SOFA 10–12: severe organ dysfunction.',x);
+  if(s<=14)return out('r','SOFA 13–14','Mortality 50–60%','SOFA 13–14: severe multi-organ failure.',x);
+  return out('r','SOFA ≥15','Mortality >80%','SOFA 15 or more: severe multi-organ failure.',x);
 }},
 
 // ── STOP-BANG ────────────────────────────────────
 {id:'stopbang',name:'STOP-BANG',desc:'Obstructive sleep apnoea risk screening',cat:'Pulmonary',catColor:'#4A9EFF',catBg:'#4A9EFF22',
-ref:'Chung F et al. Anesthesiology 2008;108:812–821.',
+ref:'Chung F et al. Anesthesiology 2008;108:812–821. Chung F et al. Chest 2016;149:631–638.',
 fields:[
   {type:'chk',id:'sb_s',label:'Snoring',sub:'Do you snore loudly?',pts:1},
   {type:'chk',id:'sb_t',label:'Tired',sub:'Do you often feel tired, fatigued, or sleepy during daytime?',pts:1},
@@ -896,20 +895,23 @@ fields:[
   {type:'chk',id:'sb_p',label:'Pressure (BP)',sub:'Do you have or are you treated for high blood pressure?',pts:1},
   {type:'chk',id:'sb_b',label:'BMI > 35 kg/m²',sub:'',pts:1},
   {type:'chk',id:'sb_a',label:'Age > 50 years',sub:'',pts:1},
-  {type:'chk',id:'sb_n',label:'Neck circumference > 40 cm',sub:'',pts:1},
+  {type:'chk',id:'sb_n',label:'Neck circumference ≥ 40 cm',sub:'',pts:1},
   {type:'sel',id:'sb_g',label:'Gender',opts:['Female','Male (+1pt)']},
 ],
 calc(v){
   let s=0;
   ['sb_s','sb_t','sb_o','sb_p','sb_b','sb_a','sb_n'].forEach(k=>{if(v[k])s++;});
-  if(v.sb_g==='Male (+1pt)')s+=1;
-  return{score:s,max:8};
+  const male=v.sb_g==='Male (+1pt)';
+  if(male)s+=1;
+  const stop=['sb_s','sb_t','sb_o','sb_p'].filter(k=>v[k]).length;
+  return{score:s,max:8,extra:{alt:stop>=2&&(male||!!v.sb_b||!!v.sb_n)}};
 },
 interpret(r){
   const s=r.score;
-  if(s<=2)return{risk:'Low Risk OSA',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'Low OSA risk. Standard care. Consider formal sleep study only if clinical suspicion remains high.'};
-  if(s<=4)return{risk:'Intermediate Risk',mort:'',color:'#F5A623',bg:'#F5A62322',rec:'Intermediate OSA risk. Polysomnography or home sleep test recommended. Pre-op: plan for PACU monitoring, consider post-op CPAP if positive.'};
-  return{risk:'High Risk OSA',mort:'',color:'#FF5A5A',bg:'#FF5A5A22',rec:'High OSA risk (score ≥5, or ≥2 from STOP + male/BMI>35/neck>40). Formal sleep study. Pre-operative: consider CPAP. ICU context: prone to hypoxic events during sedation weaning — ensure CPAP available at extubation.'};
+  const x='High risk is a score of 5–8, or 2 or more of the four STOP questions together with male sex, BMI >35 kg/m², or a large neck circumference.';
+  if(s>=5||r.extra.alt)return out('r','High Risk of OSA',s>=5?'Score 5–8':'≥2 STOP items + male, BMI >35 or large neck','High risk of moderate to severe obstructive sleep apnoea. Refer for a sleep study. In the ICU and around surgery: caution with sedatives and opioids, and have CPAP available after extubation.',x);
+  if(s>=3)return out('a','Intermediate Risk','Score 3–4','Intermediate risk of obstructive sleep apnoea. Consider a sleep study.',x);
+  return out('g','Low Risk','Score 0–2','Low risk of moderate to severe obstructive sleep apnoea.',x);
 }},
 
 // ── STS-ECMO ─────────────────────────────────────
@@ -952,7 +954,7 @@ interpret(r){
 
 // ── WELLS DVT ────────────────────────────────────
 {id:'wellsdvt',name:'Wells DVT',desc:'Pre-test probability of deep vein thrombosis',cat:'Vascular',catColor:'#4A9EFF',catBg:'#4A9EFF22',
-ref:'Wells PS et al. Lancet 1997;350:1795–1798.',
+ref:'Wells PS et al. N Engl J Med 2003;349:1227–1235. Wells PS et al. JAMA 2006;295:199–207.',
 fields:[
   {type:'chk',id:'wd_ca',label:'Active cancer (treatment within 6 months or palliative)',sub:'',pts:1},
   {type:'chk',id:'wd_par',label:'Paralysis, paresis, or recent cast immobilisation of leg',sub:'',pts:1},
@@ -975,12 +977,12 @@ interpret(r){
   const s=r.score;
   if(s<=0)return{risk:'Low Probability',mort:'DVT ~5%',color:'#4ADE80',bg:'#4ADE8022',rec:'Low probability DVT. D-dimer: if negative → DVT excluded. If positive → compression ultrasound (CUS). If CUS negative → no treatment needed.'};
   if(s<=2)return{risk:'Moderate Probability',mort:'DVT ~17%',color:'#F5A623',bg:'#F5A62322',rec:'Moderate probability. Compression ultrasound (CUS) recommended. If CUS negative and clinical suspicion high: D-dimer and repeat CUS in 1 week.'};
-  return{risk:'High Probability',mort:'DVT ~53%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'High probability. Start therapeutic anticoagulation while awaiting imaging. LMWH, fondaparinux, or rivaroxaban. CUS mandatory. If CUS negative and score ≥3: venography or repeat CUS in 72h.'};
+  return{risk:'High Probability',mort:'DVT ~53%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'High probability. Start therapeutic anticoagulation while awaiting imaging. LMWH, fondaparinux, or rivaroxaban. CUS mandatory. If CUS is negative: D-dimer, and repeat CUS in about 1 week if it is positive.'};
 }},
 
 // ── WELLS PE ─────────────────────────────────────
 {id:'wellspe',name:'Wells PE',desc:'Pre-test probability of pulmonary embolism',cat:'Pulmonary',catColor:'#4A9EFF',catBg:'#4A9EFF22',
-ref:'Wells PS et al. Ann Intern Med 2001;135:98–107.',
+ref:'Wells PS et al. Thromb Haemost 2000;83:416–420. Wells PS et al. Ann Intern Med 2001;135:98–107.',
 fields:[
   {type:'chk',id:'wp_dvt',label:'Clinical signs and symptoms of DVT',sub:'Objective leg swelling, pain with palpation',pts:3},
   {type:'chk',id:'wp_alt',label:'PE is #1 diagnosis OR equally likely',sub:'',pts:3},
@@ -999,7 +1001,7 @@ calc(v){
 interpret(r){
   const s=r.score;
   const x='Two-tier model: '+(s>4?'PE likely (score >4): go to CTPA':'PE unlikely (score ≤4): D-dimer, then CTPA if positive')+'.';
-  if(s<2)return out('g','Low Probability','Score <2 | PE ~1–3%','Low clinical probability. Apply PERC if clinical gestalt is also low; otherwise D-dimer.',x);
+  if(s<2)return out('g','Low Probability','Score <2 | PE ~1–4%','Low clinical probability. Apply PERC if clinical gestalt is also low; otherwise D-dimer.',x);
   if(s<=6)return out('a','Moderate Probability','Score 2–6 | PE ~16–20%','Moderate clinical probability. D-dimer or CTPA according to the two-tier result.',x);
   return out('r','High Probability','Score >6 | PE ~40–67%','High clinical probability. CTPA without D-dimer. Start anticoagulation while waiting for imaging unless bleeding risk is high. If the patient is unstable: bedside echo and PE response team.',x);
 }},
@@ -1007,7 +1009,7 @@ interpret(r){
 
 // ── qSOFA ─────────────────────────────────────────
 {id:'qsofa',name:'qSOFA',desc:'Quick Sepsis-related Organ Failure Assessment',cat:'Severity',catColor:'#FF5A5A',catBg:'#FF5A5A22',
-ref:'Seymour CW et al. JAMA 2016;315:762–774.',
+ref:'Seymour CW et al. JAMA 2016;315:762–774. Freund Y et al. JAMA 2017;317:301–308. Evans L et al. Crit Care Med 2021;49:e1063–e1143.',
 fields:[
   {type:'chk',id:'qs_rr',label:'Respiratory Rate ≥ 22/min',sub:'',pts:1},
   {type:'chk',id:'qs_ms',label:'Altered mental status',sub:'GCS < 15',pts:1},
@@ -1016,8 +1018,8 @@ fields:[
 calc(v){let s=0;['qs_rr','qs_ms','qs_sbp'].forEach(k=>{if(v[k])s++;});return{score:s,max:3};},
 interpret(r){
   const s=r.score;
-  if(s<2)return{risk:'Low Risk',mort:'<3%',color:'#4ADE80',bg:'#4ADE8022',rec:'qSOFA <2: lower risk of poor outcome outside the ICU. It has low sensitivity, and the Surviving Sepsis Campaign 2021 recommends against using qSOFA as the only screening tool. Does not rule out sepsis. Continue clinical assessment. Obtain cultures if infection suspected.'};
-  return{risk:'High Risk',mort:'~10–24%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'qSOFA ≥2: high risk of poor outcome — suspect sepsis. Assess for organ dysfunction (calculate full SOFA). Blood cultures ×2. Lactate. Broad-spectrum antibiotics within 1 hour. 30 mL/kg IV crystalloid if lactate ≥4 or hypotension. ICU consult. Sepsis-3 criteria: suspected infection + SOFA ≥2.'};
+  if(s<2)return{risk:'Low Risk',mort:'In-hospital mortality ~3% (Freund 2017)',color:'#4ADE80',bg:'#4ADE8022',rec:'qSOFA <2: lower risk of poor outcome outside the ICU. It has low sensitivity, and the Surviving Sepsis Campaign 2021 recommends against using qSOFA as the only screening tool. Does not rule out sepsis. Continue clinical assessment. Obtain cultures if infection suspected.'};
+  return{risk:'High Risk',mort:'In-hospital mortality ~24% vs ~3% (Freund 2017)',color:'#FF5A5A',bg:'#FF5A5A22',rec:'qSOFA ≥2: high risk of poor outcome — suspect sepsis. Assess for organ dysfunction (calculate full SOFA). Blood cultures and lactate. Antibiotics within 1 hour for septic shock or a high likelihood of sepsis; within 3 hours for possible sepsis without shock. 30 mL/kg IV crystalloid for hypotension or lactate ≥4 mmol/L. Sepsis-3: suspected infection with an acute rise in SOFA of 2 or more.'};
 }},
 
 // ── PSI / PORT ────────────────────────────────────
@@ -1060,7 +1062,7 @@ interpret(r){
   if(s<=70)return{risk:'Class I–II',mort:'0.1–0.6%',color:'#4ADE80',bg:'#4ADE8022',rec:'PSI 70 or below: class II (class I if aged 50 or under with none of the comorbidities, examination or laboratory findings). Low risk; outpatient treatment is usually appropriate.'};
   if(s<=90)return{risk:'Class III',mort:'2.8%',color:'#F5A623',bg:'#F5A62322',rec:'PSI Class III. Low-moderate risk. Short inpatient stay or supervised outpatient with close follow-up. Oral or IV antibiotics.'};
   if(s<=130)return{risk:'Class IV',mort:'8.2%',color:'#F5A623',bg:'#F5A62322',rec:'PSI Class IV. Moderate-high risk. Hospital admission recommended. IV antibiotics: beta-lactam + macrolide or respiratory fluoroquinolone monotherapy.'};
-  return{risk:'Class V',mort:'29.2%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'PSI Class V. High risk. ICU or HDU admission. IV piperacillin-tazobactam + azithromycin (or levofloxacin). Add oseltamivir if influenza season. Consider steroids if refractory septic shock.'};
+  return{risk:'Class V',mort:'29.2%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'PSI class V: high risk. Admit. Decide on ICU care with the ATS/IDSA severe CAP criteria, not the PSI alone. Beta-lactam plus macrolide (or beta-lactam plus respiratory fluoroquinolone); widen the cover only for specific MRSA or Pseudomonas risk factors.'};
 }},
 
 // ── RAMSAY SEDATION ────────────────────────────────
@@ -1080,7 +1082,7 @@ calc(v){const n=parseInt(v.rm_level)||0;return{score:n,max:6};},
 interpret(r){
   const s=r.score;
   if(s===0)return{risk:'Not assessed',mort:'',color:'#9198A3',bg:'#9198A322',rec:'Select a sedation level to assess.'};
-  if(s===1)return{risk:'Inadequate Sedation',mort:'',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Level 1: agitated. Increase sedation. Identify and treat pain first (analgesia-first approach). Consider midazolam 1–2 mg IV bolus or propofol infusion titration. Assess for delirium (CAM-ICU).'};
+  if(s===1)return{risk:'Inadequate Sedation',mort:'',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Level 1: agitated. Increase sedation. Identify and treat pain first (analgesia-first approach). Propofol or dexmedetomidine is preferred over benzodiazepines. Assess for delirium (CAM-ICU).'};
   if(s===2)return{risk:'Optimal Sedation',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'Level 2: target sedation for most mechanically ventilated patients. Maintain current infusion rates. Daily sedation holds (SAT) if appropriate. Reassess every 2–4h.'};
   if(s===3)return{risk:'Adequate — Monitor',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'Level 3: appropriate for post-procedural or selected patients. If not the intended target, consider lightening sedation. Perform daily awakening trials.'};
   if(s===4)return{risk:'Deep Sedation',mort:'',color:'#F5A623',bg:'#F5A62322',rec:'Level 4: deep sedation — acceptable for raised ICP, status epilepticus, or acute ARDS (prone positioning). Otherwise consider reducing infusion. Assess for tolerance and accumulation (esp. midazolam in renal failure).'};
@@ -1090,7 +1092,7 @@ interpret(r){
 
 // ── RASS ──────────────────────────────────────────
 {id:'rass',name:'RASS',desc:'Richmond Agitation-Sedation Scale',cat:'Neuro',catColor:'#A78BFA',catBg:'#A78BFA22',
-ref:'Sessler CN et al. JAMA 2002;288:2983–2991.',
+ref:'Sessler CN et al. Am J Respir Crit Care Med 2002;166:1338–1344. Ely EW et al. JAMA 2003;289:2983–2991.',
 fields:[
   {type:'sel',id:'rass_l',label:'Select observed RASS level',opts:[
     '+4 – Combative: violent, immediate danger to staff',
@@ -1118,7 +1120,7 @@ interpret(r){
   if(n===1)return{risk:'Restless',mort:'',color:'#F5A623',bg:'#F5A62322',rec:'RASS +1: restless. Analgesia-first. Reassess every 2h. Mild anxiolysis if needed. Maintain spontaneous breathing.'};
   if(n===0)return{risk:'Alert and Calm',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'RASS 0: target state for most non-sedated or lightly sedated ICU patients. Maintain current regimen. Perform SAT/SBT bundle if on mechanical ventilation.'};
   if(n===-1||n===-2)return{risk:'Light Sedation',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:`RASS ${n}: light sedation — recommended target for most mechanically ventilated patients. Reduces ICU-LOS and delirium compared to deeper targets. Daily SAT trials. Early mobilization.`};
-  if(n===-3||n===-4)return{risk:'Deep Sedation',mort:'',color:'#F5A623',bg:'#F5A62322',rec:`RASS ${n}: deep sedation. Only appropriate for: acute severe ARDS (prone), raised ICP, status epilepticus, post-cardiac arrest targeted temperature management. Otherwise lighten to RASS 0/−1. Risk: prolonged ventilation, delirium, ICU weakness.`};
+  if(n===-3||n===-4)return{risk:n===-3?'Moderate Sedation':'Deep Sedation',mort:'',color:'#F5A623',bg:'#F5A62322',rec:`RASS ${n}: deep sedation. Only appropriate for: acute severe ARDS (prone), raised ICP, status epilepticus, post-cardiac arrest targeted temperature management. Otherwise lighten to RASS 0/−1. Risk: prolonged ventilation, delirium, ICU weakness.`};
   return{risk:'Unarousable',mort:'',color:'#FF5A5A',bg:'#FF5A5A22',rec:'RASS −5: unarousable. Check drug accumulation (midazolam, fentanyl). EEG for non-convulsive status. Metabolic screen. Neurological assessment including pupils and brainstem reflexes.'};
 }},
 
@@ -1193,12 +1195,12 @@ interpret(r){
   const s=r.score;
   if(s<=6)return{risk:'Child-Pugh A',mort:'1-year survival ~100%',color:'#4ADE80',bg:'#4ADE8022',rec:'Class A: well-compensated cirrhosis. 1-year survival ~100%, 2-year ~85%. Perioperative mortality 5–10%. Surveillance: 6-monthly AFP + liver ultrasound for HCC. Upper GI endoscopy for varices. Avoid nephrotoxins. Na restriction if ascites.'};
   if(s<=9)return{risk:'Child-Pugh B',mort:'1-year survival ~80%',color:'#F5A623',bg:'#F5A62322',rec:'Class B: significant functional compromise. 1-year survival ~80%, 2-year ~60%. Perioperative mortality 30%. Optimise: diuretics (spironolactone ± furosemide), lactulose/rifaximin for encephalopathy, non-selective beta-blocker for varices (propranolol/carvedilol). Transplant evaluation.'};
-  return{risk:'Child-Pugh C',mort:'1-year survival ~45%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Class C: decompensated cirrhosis. 1-year survival ~45%, 2-year ~35%. Perioperative mortality up to 80% — surgery contraindicated unless life-saving. Urgent transplant listing. Manage: refractory ascites (serial paracentesis + albumin 8 g/L drained), SBP prophylaxis (norfloxacin or ciprofloxacin), HRS (terlipressin + albumin), TIPS if recurrent variceal bleeding.'};
+  return{risk:'Child-Pugh C',mort:'1-year survival ~45%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Class C: decompensated cirrhosis. 1-year survival ~45%, 2-year ~35%. Perioperative mortality up to 80% — surgery contraindicated unless life-saving. Transplant evaluation. Manage: refractory ascites (serial paracentesis + albumin 8 g/L drained), SBP prophylaxis (norfloxacin or ciprofloxacin), HRS (terlipressin + albumin), TIPS if recurrent variceal bleeding.'};
 }},
 
 // ── MELD SCORE ─────────────────────────────────────
 {id:'meld',name:'MELD / MELD-Na / MELD 3.0',desc:'Model for End-stage Liver Disease — 90-day mortality',cat:'GI',catColor:'#F5A623',catBg:'#F5A62322',
-ref:'Kamath PS et al. Hepatology 2001;33:464–470. Kim WR et al. N Engl J Med 2008;359:1018–1026. Kim WR et al. Gastroenterology 2021;161:1887–1895 (MELD 3.0).',
+ref:'Kamath PS et al. Hepatology 2001;33:464–470. Kim WR et al. N Engl J Med 2008;359:1018–1026. Kim WR et al. Gastroenterology 2021;161:1887–1895 (MELD 3.0). Wiesner R et al. Gastroenterology 2003;124:91–96.',
 fields:[
   {type:'num',id:'ml_cr',label:'Creatinine (mg/dL)',min:0.1,max:20},
   {type:'num',id:'ml_bili',label:'Bilirubin (mg/dL)',min:0.1,max:100},
@@ -1229,7 +1231,7 @@ calc(v){
 },
 interpret(r){
   const s=r.score,e=r.extra;
-  const x='MELD '+s+(e.meldna!==null?' | MELD-Na '+e.meldna:' | MELD-Na: enter sodium')+(e.meld3!==null?' | MELD 3.0 '+e.meld3:' | MELD 3.0: enter sodium, albumin and sex')+'. Mortality bands below are for the original MELD in hospitalized patients.';
+  const x='MELD '+s+(e.meldna!==null?' | MELD-Na '+e.meldna:' | MELD-Na: enter sodium')+(e.meld3!==null?' | MELD 3.0 '+e.meld3:' | MELD 3.0: enter sodium, albumin and sex')+'. Mortality bands below are 3-month figures for the original MELD in transplant waiting-list candidates (Wiesner 2003).';
   if(s<=9)return out('g','MELD ≤9','90-day mortality ~1.9%','MELD ≤9: about 1.9% 90-day mortality.',x);
   if(s<=19)return out('a','MELD 10–19','90-day mortality ~6%','MELD 10–19: about 6% 90-day mortality. Transplant evaluation is usually considered from MELD 15.',x);
   if(s<=29)return out('r','MELD 20–29','90-day mortality ~20%','MELD 20–29: about 20% 90-day mortality. Transplant evaluation. Look for and treat precipitants: infection including SBP, GI bleeding, AKI.',x);
@@ -1243,8 +1245,8 @@ ref:'Rockall TA et al. Gut 1996;38:316–321.',
 fields:[
   {type:'sel',id:'ro_age',label:'Age',opts:['<60 years (0pts)','60–79 years (1pt)','≥80 years (2pts)']},
   {type:'sel',id:'ro_shock',label:'Shock',opts:['No shock: SBP ≥100, HR <100 (0pts)','Tachycardia: SBP ≥100, HR ≥100 (1pt)','Hypotension: SBP <100 (2pts)']},
-  {type:'sel',id:'ro_comorbid',label:'Comorbidity',opts:['None (0pts)','Any comorbidity (2pts)','Renal failure, liver failure, or disseminated malignancy (3pts)']},
-  {type:'sel',id:'ro_dx',label:'Endoscopic diagnosis',opts:['Mallory–Weiss or no lesion, no stigmata (0pts)','All other diagnoses (1pt)','GI malignancy (2pts)']},
+  {type:'sel',id:'ro_comorbid',label:'Comorbidity',opts:['None (0pts)','Cardiac failure, ischaemic heart disease, or other major comorbidity (2pts)','Renal failure, liver failure, or disseminated malignancy (3pts)']},
+  {type:'sel',id:'ro_dx',label:'Endoscopic diagnosis',opts:['Mallory–Weiss or no lesion, no stigmata (0pts)','All other diagnoses (1pt)','Malignancy of the upper GI tract (2pts)']},
   {type:'sel',id:'ro_stig',label:'Major stigmata of recent haemorrhage',opts:['None, or dark spot only (0pts)','Blood in upper GI tract, adherent clot, visible or spurting vessel (2pts)']},
 ],
 calc(v){
@@ -1302,7 +1304,7 @@ calc(v){
 },
 interpret(r){
   const s=r.score,min=Math.round(s*10.6);
-  const x='One TISS-28 point is about 10.6 minutes of nursing time per 8-hour shift: about '+min+' minutes per shift for this patient. One nurse can deliver about 46 points per shift.';
+  const x='Classes I–IV are the Cullen classes defined for the original TISS-76 and are applied here as a guide only. One TISS-28 point is about 10.6 minutes of nursing time per 8-hour shift: about '+min+' minutes per shift for this patient. One nurse can deliver about 46 points per shift.';
   if(s<10)return out('g','Class I','Observation level','TISS-28 <10: low intervention level. Review whether ICU-level care is still needed.',x);
   if(s<20)return out('g','Class II','Intermediate care level','TISS-28 10–19: intermediate level of intervention.',x);
   if(s<40)return out('a','Class III','Intensive care level','TISS-28 20–39: intensive care workload. Roughly one nurse for one to two patients.',x);
@@ -1324,7 +1326,7 @@ calc(v){let s=0;['si_temp','si_hr','si_rr','si_wbc'].forEach(k=>{if(v[k])s++;});
 interpret(r){
   const s=r.score;
   if(s<2)return{risk:'No SIRS',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'SIRS criteria not met. Continue monitoring.'};
-  if(s===2)return{risk:'SIRS (2 criteria)',mort:'',color:'#F5A623',bg:'#F5A62322',rec:'SIRS present. Investigate for infectious or non-infectious cause. If infection suspected: blood cultures, lactate, consider antibiotics. Note: SIRS has been superseded by Sepsis-3 criteria. Use qSOFA + SOFA for sepsis assessment.'};
+  if(s===2)return{risk:'SIRS (2 criteria)',mort:'',color:'#F5A623',bg:'#F5A62322',rec:'SIRS present. Investigate for infectious or non-infectious cause. If infection suspected: blood cultures, lactate, consider antibiotics. Note: SIRS is no longer part of the sepsis definition (Sepsis-3 uses an acute rise in SOFA of 2 or more).'};
   if(s===3)return{risk:'SIRS (3 criteria)',mort:'',color:'#FF5A5A',bg:'#FF5A5A22',rec:'SIRS with 3 criteria. Active investigation. Apply Sepsis-3: suspected infection + SOFA >= 2 = sepsis. Initiate sepsis bundle if appropriate.'};
   return{risk:'SIRS (4 criteria)',mort:'',color:'#FF5A5A',bg:'#FF5A5A22',rec:'SIRS with all 4 criteria. Severe systemic inflammation. Urgent evaluation. Full organ dysfunction screen (SOFA). Immediate resuscitation.'};
 }},
@@ -1337,7 +1339,7 @@ fields:[
   {type:'sel',id:'nw_rr',label:'Respiratory rate (/min)',opts:['≤8 (3pts)','9–11 (1pt)','12–20 (0pts)','21–24 (2pts)','≥25 (3pts)']},
   {type:'sel',id:'nw_scale',label:'SpO₂ scale',sub:'Scale 2 only for hypercapnic respiratory failure with a prescribed target of 88–92%',opts:['Scale 1 (standard)','Scale 2 (target 88–92%)']},
   {type:'sel',id:'nw_spo2',label:'SpO₂ (%) — scale 1',show:v=>!(v.nw_scale||'').startsWith('Scale 2'),opts:['≤91 (3pts)','92–93 (2pts)','94–95 (1pt)','≥96 (0pts)']},
-  {type:'sel',id:'nw_spo2b',label:'SpO₂ (%) — scale 2',show:v=>(v.nw_scale||'').startsWith('Scale 2'),opts:['≤83 (3pts)','84–85 (2pts)','86–87 (1pt)','88–92, or ≥93 on air (0pts)','93–94 on oxygen (1pt)','95–96 on oxygen (2pts)','≥97 on oxygen (3pts)']},
+  {type:'sel',id:'nw_spo2b',label:'SpO₂ (%) — scale 2',show:v=>(v.nw_scale||'').startsWith('Scale 2'),sub:'93% or above scores only when on supplemental oxygen (93–94: 1, 95–96: 2, ≥97: 3); on air it scores 0.',opts:['≤83','84–85','86–87','88–92','93–94','95–96','≥97']},
   {type:'sel',id:'nw_air',label:'Air or oxygen',opts:['Air (0pts)','Supplemental oxygen (2pts)']},
   {type:'sel',id:'nw_sbp',label:'Systolic BP (mmHg)',opts:['≤90 (3pts)','91–100 (2pts)','101–110 (1pt)','111–219 (0pts)','≥220 (3pts)']},
   {type:'sel',id:'nw_hr',label:'Pulse (bpm)',opts:['≤40 (3pts)','41–50 (1pt)','51–90 (0pts)','91–110 (1pt)','111–130 (2pts)','≥131 (3pts)']},
@@ -1346,7 +1348,10 @@ fields:[
 ],
 calc(v){
   const s2=(v.nw_scale||'').startsWith('Scale 2');
-  const parts=[P(v.nw_rr),P(s2?v.nw_spo2b:v.nw_spo2),P(v.nw_air),P(v.nw_sbp),P(v.nw_hr),P(v.nw_con),P(v.nw_temp)];
+  const onO2=P(v.nw_air)===2;
+  const b=['≤83','84–85','86–87','88–92','93–94','95–96','≥97'].indexOf(v.nw_spo2b);
+  const sp2=b<0?0:b<=2?3-b:b===3?0:onO2?b-3:0;
+  const parts=[P(v.nw_rr),s2?sp2:P(v.nw_spo2),P(v.nw_air),P(v.nw_sbp),P(v.nw_hr),P(v.nw_con),P(v.nw_temp)];
   return{score:parts.reduce((a,b)=>a+b,0),max:20,extra:{red:parts.some(p=>p===3)}};
 },
 interpret(r){
@@ -1419,7 +1424,7 @@ calc(v){
 interpret(r){
   const s=r.score;
   if(s<=3)return{risk:'Low Probability',mort:'PE ~8%',color:'#4ADE80',bg:'#4ADE8022',rec:'Low probability. D-dimer: if negative PE excluded. If positive CTPA.'};
-  if(s<=10)return{risk:'Intermediate Probability',mort:'PE ~29%',color:'#F5A623',bg:'#F5A62322',rec:'Intermediate probability (~29% PE prevalence). D-dimer or CTPA. Consider empirical anticoagulation if imaging delayed.'};
+  if(s<=10)return{risk:'Intermediate Probability',mort:'PE ~28%',color:'#F5A623',bg:'#F5A62322',rec:'Intermediate probability (~28% PE prevalence). D-dimer or CTPA. Consider empirical anticoagulation if imaging delayed.'};
   return{risk:'High Probability',mort:'PE ~74%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'High probability (~74% PE prevalence). Urgent CTPA. Start anticoagulation immediately. Do not delay for D-dimer.'};
 }},
 
@@ -1442,13 +1447,20 @@ fields:[
   {type:'chk',id:'ca_bed',label:'Medical patient currently at bed rest',sub:'',pts:1},
   {type:'chk',id:'ca_horm',label:'Oral contraceptive or hormone replacement',sub:'',pts:1},
   {type:'chk',id:'ca_preg',label:'Pregnancy or postpartum (past month)',sub:'',pts:1},
+  {type:'chk',id:'ca_obst',label:'Unexplained stillbirth, 3 or more spontaneous abortions, or premature birth with toxaemia or growth-restricted infant',sub:'Women',pts:1},
+  {type:'chk',id:'ca_other',label:'Other risk factor',sub:'For example BMI >40, smoking, insulin-requiring diabetes, chemotherapy, blood transfusion, surgery longer than 2 hours',pts:1},
   {type:'chk',id:'ca_malign',label:'Malignancy (present or previous)',sub:'',pts:2},
   {type:'chk',id:'ca_immob',label:'Confined to bed >72 h',sub:'',pts:2},
   {type:'chk',id:'ca_cast',label:'Immobilizing plaster cast (past month)',sub:'',pts:2},
   {type:'chk',id:'ca_cvc',label:'Central venous access',sub:'',pts:2},
   {type:'chk',id:'ca_vte',label:'History of DVT or PE',sub:'',pts:3},
   {type:'chk',id:'ca_fam',label:'Family history of thrombosis',sub:'',pts:3},
-  {type:'chk',id:'ca_thr',label:'Thrombophilia',sub:'Factor V Leiden, prothrombin 20210A, lupus anticoagulant, anticardiolipin antibodies, raised homocysteine or other',pts:3},
+  {type:'chk',id:'ca_fvl',label:'Factor V Leiden',sub:'',pts:3},
+  {type:'chk',id:'ca_pt',label:'Prothrombin 20210A',sub:'',pts:3},
+  {type:'chk',id:'ca_la',label:'Lupus anticoagulant',sub:'',pts:3},
+  {type:'chk',id:'ca_acl',label:'Anticardiolipin antibodies',sub:'',pts:3},
+  {type:'chk',id:'ca_hcy',label:'Elevated serum homocysteine',sub:'',pts:3},
+  {type:'chk',id:'ca_othr',label:'Other congenital or acquired thrombophilia',sub:'',pts:3},
   {type:'chk',id:'ca_hit',label:'Heparin-induced thrombocytopenia',sub:'',pts:3},
   {type:'chk',id:'ca_stroke',label:'Stroke (past month)',sub:'',pts:5},
   {type:'chk',id:'ca_fract',label:'Hip, pelvis or leg fracture (past month)',sub:'',pts:5},
@@ -1458,11 +1470,11 @@ fields:[
 calc(v){
   let s=P(v.ca_age)+P(v.ca_surg);
   this.fields.forEach(f=>{if(f.type==='chk'&&v[f.id])s+=f.pts;});
-  return{score:s,max:40};
+  return{score:s,max:60};
 },
 interpret(r){
   const s=r.score;
-  const x='Thrombophilia is entered once here; in the original model each separate thrombophilia scores 3 points. Always weigh bleeding risk before pharmacological prophylaxis.';
+  const x='Risk bands are those of the Caprini 2005 model. Always weigh bleeding risk before pharmacological prophylaxis.';
   if(s<=1)return out('g','Low Risk','Caprini 0–1','Caprini 0–1: low risk. Early ambulation.',x);
   if(s===2)return out('a','Moderate Risk','Caprini 2','Caprini 2: moderate risk. Mechanical prophylaxis (intermittent pneumatic compression) or pharmacological prophylaxis.',x);
   if(s<=4)return out('r','High Risk','Caprini 3–4','Caprini 3–4: high risk. Pharmacological prophylaxis (LMWH or low-dose UFH), or mechanical prophylaxis if bleeding risk is high.',x);
@@ -1473,8 +1485,8 @@ interpret(r){
 {id:'padua',name:'Padua Prediction Score',desc:'Medical patient VTE risk in hospitalised patients',cat:'Vascular',catColor:'#4A9EFF',catBg:'#4A9EFF22',
 ref:'Barbar S et al. J Thromb Haemost 2010;8:2450-2457.',
 fields:[
-  {type:'chk',id:'pa_ca',label:'Active cancer (metastases or recent chemo/RT)',sub:'+3 pts',pts:3},
-  {type:'chk',id:'pa_vte',label:'Previous VTE',sub:'+3 pts',pts:3},
+  {type:'chk',id:'pa_ca',label:'Active cancer (metastases, or chemotherapy or radiotherapy within 6 months)',sub:'+3 pts',pts:3},
+  {type:'chk',id:'pa_vte',label:'Previous VTE (excluding superficial vein thrombosis)',sub:'+3 pts',pts:3},
   {type:'chk',id:'pa_thromb',label:'Thrombophilia',sub:'+3 pts',pts:3},
   {type:'chk',id:'pa_immob',label:'Reduced mobility (bed rest >= 3 days)',sub:'+3 pts',pts:3},
   {type:'chk',id:'pa_trauma',label:'Recent trauma or surgery (< 1 month)',sub:'+2 pts',pts:2},
@@ -1492,13 +1504,13 @@ calc(v){
 },
 interpret(r){
   const s=r.score;
-  if(s<4)return{risk:'Low VTE Risk',mort:'VTE ~0.3%',color:'#4ADE80',bg:'#4ADE8022',rec:'Padua < 4: Low risk. No pharmacological prophylaxis needed. Early mobilisation.'};
-  return{risk:'High VTE Risk',mort:'VTE ~11%',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Padua >= 4: High risk. LMWH prophylaxis (enoxaparin 40 mg SC OD or dalteparin 5000 U SC OD) if no bleeding contraindication. Continue until ambulant or discharge.'};
+  if(s<4)return{risk:'Low VTE Risk',mort:'VTE ~0.3% without prophylaxis',color:'#4ADE80',bg:'#4ADE8022',rec:'Padua < 4: Low risk. No pharmacological prophylaxis needed. Early mobilisation.'};
+  return{risk:'High VTE Risk',mort:'VTE ~11% without prophylaxis',color:'#FF5A5A',bg:'#FF5A5A22',rec:'Padua >= 4: High risk. Pharmacological prophylaxis (LMWH, dose adjusted for renal function) if no bleeding contraindication. Continue until ambulant or discharge.'};
 }},
 
 // ── BRADEN ────────────────────────────────────────
 {id:'braden',name:'Braden Scale',desc:'Pressure ulcer / injury risk assessment',cat:'Nursing',catColor:'#9198A3',catBg:'#9198A322',
-ref:'Braden BJ, Bergstrom N. Nurs Res 1987;36:205-210.',
+ref:'Bergstrom N, Braden BJ, Laguzza A, Holman V. Nurs Res 1987;36:205–210.',
 fields:[
   {type:'sel',id:'br_sens',label:'Sensory perception',opts:['1 - Completely limited','2 - Very limited','3 - Slightly limited','4 - No impairment']},
   {type:'sel',id:'br_moist',label:'Moisture',opts:['1 - Constantly moist','2 - Very moist','3 - Occasionally moist','4 - Rarely moist']},
@@ -1522,7 +1534,7 @@ interpret(r){
 
 // ── NUTRIC ────────────────────────────────────────
 {id:'nutric',name:'mNUTRIC Score',desc:'Modified Nutrition Risk in the Critically Ill (without IL-6)',cat:'Nutrition',catColor:'#F5A623',catBg:'#F5A62322',
-ref:'Heyland DK et al. Crit Care 2011;15:R268. Rahman A et al. Clin Nutr 2016;35:158–162.',
+ref:'Heyland DK et al. Crit Care 2011;15:R268. Rahman A et al. Clin Nutr 2016;35:158–162. Compher C et al. JPEN J Parenter Enteral Nutr 2022;46:12–41.',
 fields:[
   {type:'sel',id:'nu_age',label:'Age (years)',opts:['< 50 (0pts)','50-74 (1pt)','>= 75 (2pts)']},
   {type:'sel',id:'nu_apache',label:'APACHE II score',opts:['< 15 (0pts)','15-19 (1pt)','20-27 (2pts)','>= 28 (3pts)']},
@@ -1541,38 +1553,41 @@ calc(v){
 },
 interpret(r){
   const s=r.score;
-  if(s<=4)return{risk:'Low Nutrition Risk',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'NUTRIC <= 4: Low nutritional risk. Standard care. Enteral nutrition within 24-48h if oral intake not possible. Target 25-30 kcal/kg/day. Protein 1.2-2 g/kg/day.'};
-  return{risk:'High Nutrition Risk',mort:'',color:'#FF5A5A',bg:'#FF5A5A22',rec:'NUTRIC >= 5: High nutritional risk. Aggressive early enteral nutrition within 24-48h (target 80% of goal by 72h). If EN not feasible > 48h: supplemental PN. Dietitian consult. Target 1.3-1.5 g/kg/day protein.'};
+  const x='ASPEN 2022: 12–25 kcal/kg/day in the first 7–10 days of ICU stay and protein 1.2–2.0 g/kg/day. Either enteral or parenteral nutrition is acceptable when the gut cannot be used; supplemental parenteral nutrition is not advised before day 7. This is the modified score, without IL-6.';
+  if(s<=4)return out('g','Low Nutrition Risk','mNUTRIC 0–4','mNUTRIC 0–4: low nutritional risk. Start enteral nutrition within 24–48 hours once resuscitated if oral intake is not possible.',x);
+  return out('r','High Nutrition Risk','mNUTRIC 5–9','mNUTRIC 5–9: high nutritional risk; these patients are the most likely to benefit from adequate nutrition. Start enteral nutrition within 24–48 hours once resuscitated, advance over the first week, monitor for refeeding, and ask for a dietitian review.',x);
 }},
 
 // ── SBT READINESS ─────────────────────────────────
-{id:'sbt',name:'SBT Readiness Checklist',desc:'Spontaneous Breathing Trial and extubation readiness',cat:'Pulmonary',catColor:'#4A9EFF',catBg:'#4A9EFF22',
-ref:'Boles JM et al. Eur Respir J 2007;29:1033-1056.',
+{id:'sbt',noConfirm:true,name:'SBT Readiness',desc:'Readiness for a spontaneous breathing trial — every criterion must be met',cat:'Pulmonary',catColor:'#4A9EFF',catBg:'#4A9EFF22',
+ref:'Boles JM et al. Eur Respir J 2007;29:1033–1056.',
 fields:[
-  {type:'chk',id:'sb_cause',label:'Cause of respiratory failure improving or resolved',sub:'',pts:1},
-  {type:'chk',id:'sb_spo2',label:'SpO2 >= 90% on FiO2 <= 40% and PEEP <= 8 cmH2O',sub:'',pts:1},
-  {type:'chk',id:'sb_rass',label:'RASS -1 to +1 (light sedation or alert)',sub:'',pts:1},
-  {type:'chk',id:'sb_cough',label:'Adequate cough and airway reflexes',sub:'',pts:1},
-  {type:'chk',id:'sb_hemo',label:'Haemodynamically stable (no escalating vasopressors in last 6h)',sub:'',pts:1},
-  {type:'chk',id:'sb_secret',label:'Manageable secretions (suctioning <= every 2h)',sub:'',pts:1},
-  {type:'chk',id:'sb_protect',label:'Airway protection intact (swallow, no stridor)',sub:'',pts:1},
-  {type:'chk',id:'sb_sat',label:'SAT passed (patient awakes and follows commands)',sub:'',pts:1},
+  {type:'chk',id:'sb_cause',label:'Cause of respiratory failure resolved or improving',sub:'',pts:0},
+  {type:'chk',id:'sb_spo2',label:'Adequate oxygenation',sub:'SpO₂ ≥90% on FiO₂ ≤0.4 (or PaO₂/FiO₂ ≥150) with PEEP ≤8 cmH₂O',pts:0},
+  {type:'chk',id:'sb_hemo',label:'Haemodynamically stable',sub:'No myocardial ischaemia; no or minimal vasopressor, not escalating',pts:0},
+  {type:'chk',id:'sb_rass',label:'Adequate mentation',sub:'Awake or easily rousable, no continuous deep sedation',pts:0},
+  {type:'chk',id:'sb_cough',label:'Adequate cough',sub:'',pts:0},
+  {type:'chk',id:'sb_secret',label:'No excessive secretions',sub:'Suction needed no more often than every 2 hours',pts:0},
 ],
-calc(v){let s=0;['sb_cause','sb_spo2','sb_rass','sb_cough','sb_hemo','sb_secret','sb_protect','sb_sat'].forEach(k=>{if(v[k])s++;});return{score:s,max:8};},
+calc(v){
+  const unmet=this.fields.filter(f=>!v[f.id]).map(f=>f.label);
+  return{score:this.fields.length-unmet.length,max:this.fields.length,extra:{unmet}};
+},
+hero(r){return[r.score+'/'+r.max,'readiness criteria met'];},
 interpret(r){
-  const s=r.score;
-  if(s<=4)return{risk:'Not Ready for SBT',mort:'',color:'#FF5A5A',bg:'#FF5A5A22',rec:s+'/8 criteria met. Not ready. Address unmet criteria. Repeat assessment daily. Implement ABCDEF bundle.'};
-  if(s<=6)return{risk:'Consider SBT with Caution',mort:'',color:'#F5A623',bg:'#F5A62322',rec:s+'/8 criteria met. SBT possible with caution. T-piece or PSV 5-8 cmH2O for 30-120 min. Abort if: RR > 35, SpO2 < 90%, distress, RASS > +2.'};
-  return{risk:'Ready for SBT',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'All/most criteria met. Proceed with SBT. Pass criteria: RR < 25, HR < 120, SpO2 > 90%, no distress. If passed: extubate. Consider HFNC post-extubation for high-risk patients.'};
+  const u=r.extra.unmet;
+  const x='SBT failure criteria: respiratory rate >35/min, SpO₂ <90%, heart rate >140/min or a change of more than 20%, systolic BP >180 or <90 mmHg, agitation, diaphoresis, anxiety or increased work of breathing. Passing the SBT is not the same as being ready for extubation: assess cough, secretions, mental status and the airway (cuff-leak test if at risk of stridor) first.';
+  if(u.length)return out('r','Not Ready for SBT',u.length+' criterion/criteria not met','Not ready. Unmet: '+u.join('; ')+'. Correct these and reassess daily.',x);
+  return out('g','Proceed to SBT','All criteria met','All readiness criteria met. Spontaneous breathing trial with a T-piece or low pressure support (5–8 cmH₂O) for 30 minutes, up to 120 minutes.',x);
 }},
 
 // ── ABCDEF BUNDLE ─────────────────────────────────
-{id:'abcdef',name:'ABCDEF Bundle',desc:'ICU Liberation Bundle - pain, agitation, delirium, mobility',cat:'Bundle',catColor:'#00D4AA',catBg:'#00D4AA22',
+{id:'abcdef',noConfirm:true,name:'ABCDEF Bundle',desc:'ICU Liberation Bundle - pain, agitation, delirium, mobility',cat:'Bundle',catColor:'#00D4AA',catBg:'#00D4AA22',
 ref:'Marra A et al. Crit Care Clin 2017;33:225–243. Pun BT et al. Crit Care Med 2019;47:3–14.',
 fields:[
   {type:'chk',id:'ab_a',label:'A - Assess, Prevent, Manage Pain',sub:'CPOT <= 2, NRS <= 3, scheduled analgesia + PRN',pts:1},
   {type:'chk',id:'ab_b',label:'B - Both SAT and SBT daily',sub:'Spontaneous Awakening + Breathing Trial attempted',pts:1},
-  {type:'chk',id:'ab_c',label:'C - Choose light sedation wisely',sub:'RASS target -1 to 0. Avoid benzodiazepines. Propofol or dexmedetomidine preferred',pts:1},
+  {type:'chk',id:'ab_c',label:'C - Choose light sedation wisely',sub:'Light sedation (RASS -2 to +1). Avoid benzodiazepines. Propofol or dexmedetomidine preferred',pts:1},
   {type:'chk',id:'ab_d',label:'D - Delirium assessed, prevented, managed',sub:'CAM-ICU or ICDSC each shift. Non-pharmacological measures first',pts:1},
   {type:'chk',id:'ab_e',label:'E - Early mobility and exercise',sub:'Passive ROM to active-assisted to sitting to walking',pts:1},
   {type:'chk',id:'ab_f',label:'F - Family engagement',sub:'Family updated, invited to rounds, delirium education provided',pts:1},
@@ -1581,7 +1596,7 @@ calc(v){let s=0;['ab_a','ab_b','ab_c','ab_d','ab_e','ab_f'].forEach(k=>{if(v[k])
 interpret(r){
   const s=r.score;
   if(s<=2)return{risk:'Bundle Poorly Implemented',mort:'',color:'#FF5A5A',bg:'#FF5A5A22',rec:s+'/6 ABCDEF elements completed. Full implementation reduces delirium, ventilation duration, and ICU-LOS. Team huddle to address gaps.'};
-  if(s<=4)return{risk:'Partial Bundle',mort:'',color:'#F5A623',bg:'#F5A62322',rec:s+'/6 elements completed. Address missing elements. Full bundle compliance significantly improves outcomes.'};
+  if(s<=5)return{risk:'Partial Bundle',mort:'',color:'#F5A623',bg:'#F5A62322',rec:s+'/6 elements completed. Address missing elements. Full bundle compliance significantly improves outcomes.'};
   return{risk:'Full Bundle Compliant',mort:'',color:'#4ADE80',bg:'#4ADE8022',rec:'All 6 ABCDEF elements performed. In a 15,000-patient cohort (Pun 2019), complete bundle performance was associated with a lower likelihood of death within 7 days, next-day mechanical ventilation, coma, delirium and physical restraint use.'};
 }},
 
@@ -1595,7 +1610,7 @@ fields:[
   {type:'num',id:'vp_vaso',label:'Vasopressin (units/min)',min:0,max:0.2},
   {type:'num',id:'vp_dopa',label:'Dopamine (mcg/kg/min)',min:0,max:50},
   {type:'num',id:'vp_pheny',label:'Phenylephrine (mcg/kg/min)',min:0,max:20},
-  {type:'num',id:'vp_at2',label:'Angiotensin II (ng/kg/min)',min:0,max:200},
+  {type:'num',id:'vp_at2',label:'Angiotensin II (ng/kg/min)',min:0,max:80},
   {type:'num',id:'vp_dobut',label:'Dobutamine (mcg/kg/min) — VIS only',min:0,max:40},
   {type:'num',id:'vp_mil',label:'Milrinone (mcg/kg/min) — VIS only',min:0,max:2},
   {type:'num',id:'vp_wt',label:'Weight (kg) — for vasopressin in VIS',min:20,max:300},
@@ -1606,15 +1621,16 @@ calc(v){
   const wt=n('vp_wt');
   const needWt=n('vp_vaso')>0&&!wt;
   const vis=n('vp_dopa')+n('vp_dobut')+100*n('vp_epi')+10*n('vp_mil')+100*n('vp_norepi')+(wt?10000*n('vp_vaso')/wt:0);
-  return{score:Math.round(nee*100)/100,max:1,extra:{vis:Math.round(vis*10)/10,needWt}};
+  return{score:Math.round(nee*100)/100,max:1,extra:{nee,vis:Math.round(vis*10)/10,needWt}};
 },
 hero(r){return[r.score.toFixed(2),'mcg/kg/min norepinephrine equivalent'];},
 interpret(r){
-  const s=r.score,e=r.extra;
-  const x='VIS = '+e.vis+(e.needWt?' (vasopressin not included: enter weight)':'')+'. NEE = norepinephrine + epinephrine + dopamine/100 + phenylephrine/10 + vasopressin (U/min) × 2.5 + angiotensin II (mcg/kg/min) × 10. Doses are norepinephrine base; the tartrate salt is about twice the base dose.';
-  if(s===0)return out('n','No Vasopressor','','Enter the current infusion rates. Leave unused drugs blank.',x);
+  const s=r.extra.nee,e=r.extra;
+  const x='VIS = '+e.vis+(e.needWt?' (vasopressin not included: enter weight)':'')+'. NEE = norepinephrine + epinephrine + dopamine/100 + phenylephrine/10 + vasopressin (U/min) × 2.5 + angiotensin II (mcg/kg/min) × 10 (Goradia 2021; other published formulas weight phenylephrine and angiotensin II lower). Doses are norepinephrine base; the tartrate salt is about twice the base dose.';
+  if(s===0&&e.vis===0)return out('n','No Vasoactive Drug','','Enter the current infusion rates. Leave unused drugs blank.',x);
+  if(s===0)return out('g','Inotrope Only','No vasopressor','No vasopressor entered; the vasoactive-inotropic score reflects inotropes only.',x);
   if(s<0.25)return out('g','Low Dose','NEE <0.25','NEE below 0.25 mcg/kg/min. Wean as the MAP target and perfusion allow.',x);
-  if(s<0.5)return out('a','Moderate Dose','NEE 0.25–0.5','NEE 0.25–0.5 mcg/kg/min. In septic shock this is the range where adding vasopressin is suggested rather than escalating norepinephrine, and where IV hydrocortisone 200 mg/day is suggested (norepinephrine ≥0.25 for at least 4 h). Reassess volume status and cardiac function (echo).',x);
+  if(s<0.5)return out('a','Moderate Dose','NEE 0.25–0.5','NEE 0.25–0.5 mcg/kg/min. In septic shock, the Surviving Sepsis Campaign 2021 suggests adding vasopressin rather than escalating norepinephrine (usually started in this dose range) and IV hydrocortisone 200 mg/day for an ongoing vasopressor requirement. Reassess volume status and cardiac function (echo).',x);
   return out('r','High Dose','NEE ≥0.5','NEE ≥0.5 mcg/kg/min: high-dose vasopressor support. Re-examine the diagnosis and source control, cardiac function, acidosis and calcium. Add vasopressin and hydrocortisone if not already given; consider epinephrine, especially with cardiac dysfunction.',x);
 }},
 
@@ -1630,16 +1646,21 @@ fields:[
     'Persistent or recurrent hypotension / cardiogenic shock',
     'Refractory cardiogenic shock, or cardiac arrest',
   ]},
-  {type:'num',id:'pes_lac',label:'Lactate (mmol/L)',sub:'Above 2 mmol/L is a hypoperfusion marker (normotensive shock). Leave blank if not measured.',min:0.1,max:30,opt:true},
-  {type:'chk',id:'pes_aki',label:'Hypoperfusion: acute kidney injury, or urine output <0.5 mL/kg/h',sub:'',pts:0},
-  {type:'chk',id:'pes_ms',label:'Hypoperfusion: mental status change',sub:'',pts:0},
+  {type:'num',id:'pes_lac',label:'Lactate (mmol/L)',sub:'A hypoperfusion marker when persistently above 2 mmol/L and not explained by another cause. Leave blank if not measured.',min:0.1,max:30,opt:true},
+  {type:'chk',id:'pes_aki',label:'Hypoperfusion: acute kidney injury attributed to the PE, or urine output <0.5 mL/kg/h',sub:'',pts:0},
+  {type:'chk',id:'pes_ms',label:'Hypoperfusion: mental status change not otherwise explained',sub:'',pts:0},
   {type:'chk',id:'pes_ci',label:'Hypoperfusion: cardiac index <2.2 L/min/m², MAP <60 mmHg, or raised shock score',sub:'SCAI stage or CPES score',pts:0},
   {type:'sel',id:'pes_pesi',label:'Clinical severity score',opts:['Low: PESI ≤85 (class I–II), sPESI 0, or Bova ≤4','Elevated: PESI >85 (class III–V), sPESI ≥1, or Bova >4']},
-  {type:'sel',id:'pes_rv',label:'Right ventricle on echo or CT',opts:['Normal RV size and function','Abnormal RV size or function','Not assessed']},
+  {type:'sel',id:'pes_rv',label:'Right ventricle on echo or CT',sub:'Abnormal examples: RV/LV ratio above 0.9–1.0, TAPSE below 1.6 cm.',opts:['Normal RV size and function','Abnormal RV size or function','Not assessed']},
   {type:'sel',id:'pes_trop',label:'Troponin',opts:['Normal','Elevated','Not measured']},
   {type:'sel',id:'pes_bnp',label:'BNP / NT-proBNP',opts:['Normal','Elevated','Not measured']},
   {type:'sel',id:'pes_clot',label:'Most proximal clot',opts:['Subsegmental only','Segmental or more proximal']},
-  {type:'chk',id:'pes_resp',label:'Respiratory modifier (R)',sub:'Hypoxaemia (SpO₂ <90%), tachypnoea (≥30/min), or need for supplemental oxygen',pts:0},
+  {type:'sel',id:'pes_resp',label:'Respiratory status (modifier R) — choose the most severe',opts:[
+    'None of the below',
+    'SpO₂ <90%, respiratory rate ≥30/min, or any supplemental oxygen',
+    'More than 6 L/min nasal cannula, or non-rebreather mask',
+    'Respiratory failure needing NIV or invasive ventilation',
+  ]},
   {type:'chk',id:'pes_cancer',label:'Active malignancy',sub:'',pts:0},
   {type:'chk',id:'pes_anticoag',label:'PE occurred on therapeutic anticoagulation',sub:'',pts:0},
 ],
@@ -1651,34 +1672,40 @@ calc(v){
   const incidental=(v.pes_sx||'').startsWith('Incidental');
   const hasLac=v.pes_lac!==undefined&&v.pes_lac!=='';
   const lacHigh=hasLac&&+v.pes_lac>2;
-  const hypo=lacHigh||!!v.pes_aki||!!v.pes_ms||!!v.pes_ci;
+  const nMark=[lacHigh,!!v.pes_aki,!!v.pes_ms,!!v.pes_ci].filter(Boolean).length;
   // D2 (normotensive shock) = a hypoperfusion marker without sustained hypotension
-  const H=hemo.startsWith('Refractory')?4:hemo.startsWith('Persistent')?3:hypo?2:hemo.startsWith('Transient')?1:0;
+  const H=hemo.startsWith('Refractory')?4:hemo.startsWith('Persistent')?3:nMark?2:hemo.startsWith('Transient')?1:0;
   // ESC 2019: high risk = haemodynamic instability; RV + troponin split the intermediate group
   let escNum,escClass;
   if(H>=3){escNum=4;escClass='High risk';}
   else if(rvAbn&&trop){escNum=3;escClass='Intermediate-high risk';}
   else if(elevated||rvAbn||trop){escNum=2;escClass='Intermediate-low risk';}
   else{escNum=1;escClass='Low risk';}
-  // AHA/ACC 2026
+  // AHA/ACC 2026, haemodynamic and clinical category
   let aha,discord=false;
   if(H===4)aha='E2';else if(H===3)aha='E1';else if(H===2)aha='D2';else if(H===1)aha='D1';
-  else if(incidental)aha='A';
+  else if(incidental){aha='A';discord=rvAbn||trop||bnp||elevated;}
   else if(!elevated){aha=(v.pes_clot||'').startsWith('Subsegmental')?'B1':'B2';discord=rvAbn||trop||bnp;}
   else if(rvAbn&&(trop||bnp))aha='C3';
   else if(rvAbn||trop||bnp)aha='C2';
   else aha='C1';
-  const canR='CDE'.includes(aha[0]);
+  // Respiratory modifier: C, D and E each have their own respiratory level; the final category is the higher of the two
+  const rl=Math.max(0,this.fields.find(f=>f.id==='pes_resp').opts.indexOf(v.pes_resp));
+  const hl='ABCDE'.indexOf(aha[0]);
+  const respCat=rl?rl+1:0;
+  let label=aha,cat=aha[0],respUp=false;
+  if(respCat>hl){cat='ABCDE'[respCat];label=cat+'-R';respUp=true;}
+  else if(rl&&respCat===hl)label=aha+'R';
   const missing=[];
   if(!hasLac)missing.push('lactate');
   if(rv==='Not assessed')missing.push('RV imaging');
   if(v.pes_trop==='Not measured'&&v.pes_bnp==='Not measured')missing.push('a cardiac biomarker');
   else if(v.pes_trop==='Not measured')missing.push('troponin (needed for the ESC class)');
-  return{score:escNum,max:4,extra:{escClass,aha:aha+(v.pes_resp&&canR?'R':''),cat:aha[0],discord,rLow:!!v.pes_resp&&!canR,incidental,missing,lac:hasLac?+v.pes_lac:null,lacHigh,cancer:!!v.pes_cancer,anticoag:!!v.pes_anticoag}};
+  return{score:escNum,max:4,extra:{escClass,aha:label,sub:respUp?cat:aha,cat,haem:aha,respUp,discord,oneMarker:H===2&&nMark===1,incidental,missing,lac:hasLac?+v.pes_lac:null,lacHigh,cancer:!!v.pes_cancer,anticoag:!!v.pes_anticoag}};
 },
 hero(r){return[r.extra.aha,'AHA/ACC 2026 clinical category'];},
 interpret(r){
-  const e=r.extra,c=e.cat;
+  const e=r.extra,c=e.cat,s=e.sub;
   const names={A:'Subclinical: incidental and asymptomatic',B:'Symptomatic, low clinical severity score',C:'Symptomatic, elevated clinical severity score',D:'Incipient cardiopulmonary failure',E:'Cardiopulmonary failure'};
   const mort=names[c]+' | ESC 2019: '+e.escClass;
   const esc={
@@ -1687,25 +1714,36 @@ interpret(r){
     2:'Admit and anticoagulate; a NOAC is preferred over a vitamin K antagonist. No routine reperfusion.',
     1:'Anticoagulate with a NOAC. Early discharge and home treatment if there is no other reason for admission, family or social support, and easy access to medical care.'
   }[r.score];
+  const cAll='Admit and anticoagulate; LMWH rather than UFH if a parenteral agent is needed (class 1). Measure at least one cardiac biomarker and lactate, and image the RV (each class 1). PE response team assessment (class 1). ';
+  const dAll='Anticoagulate, LMWH rather than UFH if parenteral (class 1), with close haemodynamic monitoring. PE response team assessment (class 1). Systemic thrombolysis, catheter-directed thrombolysis, mechanical thrombectomy or surgical embolectomy may be considered (class 2b). Cautious volume expansion may be considered (class 2b).';
   const aha={
-    A:'Evidence on recurrence risk and the benefit of anticoagulation in incidental PE is still developing; decide on anticoagulation case by case.',
-    B:'Oral anticoagulation alone. A DOAC is preferred over a vitamin K antagonist in most patients (a vitamin K antagonist remains appropriate in antiphospholipid syndrome and advanced liver disease). Many patients do not need admission.',
-    C:'Admit for monitoring and anticoagulate; if a parenteral agent is needed, LMWH rather than UFH (class 1). Measure at least one cardiac biomarker. PE response team assessment (class 1). Therapy beyond anticoagulation is rarely supported; in C3, systemic thrombolysis, catheter-directed thrombolysis or mechanical thrombectomy may be considered (class 2b).',
-    D:'Anticoagulate, LMWH rather than UFH if parenteral (class 1), with close haemodynamic monitoring. PE response team assessment (class 1). Systemic thrombolysis, catheter-directed thrombolysis, mechanical thrombectomy or surgical embolectomy may be considered (class 2b).',
-    E:'Urgent reperfusion decided with the PE response team (class 1): systemic thrombolysis, catheter-directed thrombolysis and mechanical thrombectomy are each reasonable (class 2a); systemic thrombolysis no longer has automatic priority. In E1, LMWH rather than UFH if parenteral anticoagulation is needed.'
-  }[c];
-  const rec='<strong>AHA/ACC 2026, category '+e.aha+':</strong> '+aha+'<br><br><strong>ESC 2019, '+e.escClass.toLowerCase()+':</strong> '+esc;
+    A:'Outpatient treatment is reasonable in selected patients (class 2a). Advanced therapies are not indicated (systemic thrombolysis is class 3: harm). The evidence on anticoagulating incidental PE, especially isolated subsegmental PE, is still developing: decide with the clot location, the cause and the bleeding risk.',
+    B1:'Oral anticoagulation alone; a DOAC is preferred over a vitamin K antagonist in most patients. Outpatient treatment is reasonable in selected patients (class 2a). Advanced therapies are not indicated.',
+    C1:cAll+'Anticoagulation alone: systemic thrombolysis is class 3 (harm); catheter-directed thrombolysis, mechanical thrombectomy and surgical embolectomy are class 3 (no benefit).',
+    C2:cAll+'Systemic thrombolysis is class 3 (harm). The benefit of catheter-directed thrombolysis or mechanical thrombectomy is unclear (class 2b). Surgical embolectomy is class 3 (no benefit).',
+    C3:cAll+'The benefit of systemic thrombolysis, catheter-directed thrombolysis or mechanical thrombectomy is unclear (class 2b). Surgical embolectomy is class 3 (no benefit).',
+    C:cAll+'Category set by the respiratory status: complete the RV and biomarker assessment to assign C1, C2 or C3.',
+    D1:dAll,
+    D2:dAll+' Vasopressor or inotrope support (class 1).',
+    D:dAll+' Category set by the respiratory status (more than 6 L/min or non-rebreather).',
+    E1:'PE response team now (class 1). Vasopressor or inotrope support (class 1). Reperfusion is reasonable (class 2a): systemic thrombolysis, catheter-directed thrombolysis, mechanical thrombectomy or surgical embolectomy. LMWH rather than UFH if parenteral anticoagulation is needed (class 1). Do not transfer to another hospital before stabilisation.',
+    E2:'PE response team now (class 1). Vasopressor or inotrope support (class 1). Systemic thrombolysis is reasonable (class 2a). VA-ECMO is reasonable for refractory shock (class 2a). Surgical embolectomy is not recommended over other advanced therapies unless the patient is on mechanical circulatory support (class 3: no benefit).',
+    E:'Respiratory failure needing NIV or invasive ventilation places the patient in category E (E-R). PE response team now (class 1). Reperfusion and the support strategy are decided with the team; avoid intubation where possible and expect haemodynamic collapse at induction.'
+  };
+  aha.B2=aha.B1;
+  const rec='<strong>AHA/ACC 2026, category '+e.aha+':</strong> '+aha[s]+'<br><br><strong>ESC 2019, '+e.escClass.toLowerCase()+':</strong> '+esc;
   const notes=[];
+  if(e.respUp)notes.push('The respiratory status places this patient in a higher category than the haemodynamic and clinical findings alone ('+e.haem+'). The final category is the higher of the two. The label "'+e.aha+'" follows the guideline text for E-R; check the exact notation for C and D against Figure 2.');
   if(e.missing.length)notes.push('Not yet assessed: '+e.missing.join(' and ')+'. A missing test is counted as normal here, so the category may be underestimated.');
   if(e.lac!==null)notes.push('Lactate '+e.lac+' mmol/L: '+(e.lacHigh?'above 2, counted as a hypoperfusion marker.':'not above 2.'));
-  if(e.discord)notes.push('The severity score is low but the RV or a biomarker is abnormal. AHA/ACC categories are assigned by the most severe indicator, and ESC classes this patient as intermediate risk: do not manage as category B without review.');
-  if(e.rLow)notes.push('The respiratory modifier applies to categories C to E. Respiratory compromise with a low severity score is unusual: recheck the score (sPESI and PESI count SpO₂ <90%).');
+  if(e.oneMarker)notes.push('D2 rests on a single hypoperfusion marker. It counts only if it is persistent and attributable to the PE; repeat it and exclude another cause.');
+  if(e.discord)notes.push('Discordant: category '+e.haem+' by the presentation and severity score, but '+(e.haem==='A'?'the severity score, RV or a biomarker is abnormal':'the RV or a biomarker is abnormal')+'. AHA/ACC categories are assigned by the most severe indicator, and ESC classes this patient as '+e.escClass.toLowerCase()+': do not manage as category '+e.haem[0]+' without review.');
   if(c==='D'&&r.score<3)notes.push('ESC 2019 has no class for transient hypotension or normotensive shock, so its class understates this patient. Manage by the AHA/ACC category.');
-  if(e.incidental&&c!=='A')notes.push('Haemodynamic findings override the incidental presentation.');
+  if(e.incidental&&e.haem!=='A')notes.push('Haemodynamic findings override the incidental presentation.');
   if(e.cancer)notes.push('Active malignancy: choose the anticoagulant by cancer-associated VTE guidance (DOAC or LMWH according to bleeding risk and drug interactions).');
   if(e.anticoag)notes.push('PE on therapeutic anticoagulation: check adherence and dosing, and look for malignancy, antiphospholipid syndrome and HIT.');
-  notes.push('Subcategories: B1 subsegmental, B2 non-subsegmental; C1 normal RV and biomarkers, C2 abnormal RV or ≥1 abnormal biomarker, C3 abnormal RV and ≥1 abnormal biomarker; D1 transient hypotension, D2 normotensive shock; E1 persistent hypotension or cardiogenic shock, E2 refractory shock or cardiac arrest. The two guidelines differ on the anticoagulant and on first-line reperfusion in unstable PE; follow local PERT policy.');
-  return out(c==='E'||c==='D'||e.aha.startsWith('C3')?'r':c==='C'||e.discord?'a':'g','Category '+e.aha,mort,rec,notes.join(' '));
+  notes.push('Subcategories: B1 subsegmental, B2 non-subsegmental; C1 normal RV and biomarkers, C2 abnormal RV or ≥1 abnormal biomarker, C3 abnormal RV and ≥1 abnormal biomarker (biomarkers = troponin, BNP); D1 transient hypotension, D2 normotensive shock; E1 persistent hypotension or cardiogenic shock, E2 refractory shock or cardiac arrest. Respiratory modifier: C = SpO₂ <90%, RR ≥30 or any oxygen; D = more than 6 L/min or non-rebreather; E = NIV or invasive ventilation. The two guidelines differ on the anticoagulant and on first-line reperfusion in unstable PE; follow local PERT policy.');
+  return out(c==='E'||c==='D'||s==='C3'?'r':c==='C'||e.discord?'a':'g','Category '+e.aha+(e.discord?' (discordant)':''),mort,rec,notes.join(' '));
 }},
 
 // ── ROX INDEX ─────────────────────────────────────
@@ -1721,11 +1759,11 @@ calc(v){
   const rox=(+v.rx_spo2)/((+v.rx_fio2)/100)/(+v.rx_rr);
   const t=v.rx_time||'';
   const fail=t.startsWith('2')?2.85:t.startsWith('6')?3.47:3.85;
-  return{score:Math.round(rox*100)/100,max:10,extra:{fail,time:t}};
+  return{score:Math.round(rox*100)/100,max:10,extra:{raw:rox,fail,time:t}};
 },
 hero(r){return[r.score.toFixed(2),'ROX = (SpO₂ / FiO₂) / respiratory rate'];},
 interpret(r){
-  const rox=r.score,f=r.extra.fail,t=r.extra.time;
+  const rox=r.extra.raw,f=r.extra.fail,t=r.extra.time;
   const x='Failure cut-offs: <2.85 at 2 h, <3.47 at 6 h, <3.85 at 12 h. Success cut-off: ≥4.88 at 2, 6 or 12 h. The trend matters: a rising ROX is reassuring, a falling ROX is not. Validated in pneumonia; do not use it alone to decide on intubation.';
   if(rox>=4.88)return out('g','Low Risk of HFNC Failure','ROX ≥4.88','ROX '+rox.toFixed(2)+' at '+t+': low risk of needing intubation. Continue high-flow oxygen and repeat the index at the next time point.',x);
   if(rox>=f)return out('a','Indeterminate','ROX '+f+' to 4.87','ROX '+rox.toFixed(2)+' at '+t+': between the cut-offs. Increase monitoring, repeat within 1–2 hours and follow the trend. Agree clear intubation triggers with the team.',x);
@@ -1739,10 +1777,10 @@ interpret(r){
 ref:'Ranzani OT, Singer M, Salluh JIF, et al. JAMA 2025;334(23):2090–2103.',
 fields:[
   {type:'sel',id:'s2_brain',label:'Brain: GCS',sub:'Sedated: use the last GCS before sedation. Drug treatment for delirium scores 1 even if GCS is 15.',opts:['15 (0pts)','13–14, or drug treatment for delirium (1pt)','9–12 (2pts)','6–8 (3pts)','3–5 (4pts)']},
-  {type:'sel',id:'s2_resp',label:'Respiratory: PaO₂/FiO₂ (mmHg)',sub:'Scores 3 and 4 need advanced ventilatory support (HFNC, CPAP, BiPAP, NIV or invasive ventilation); without it the maximum is 2.',opts:['>300 (0pts)','≤300 (1pt)','≤225 (2pts)','≤150 with advanced ventilatory support (3pts)','≤75 with advanced ventilatory support, or ECMO (4pts)']},
-  {type:'sel',id:'s2_cv',label:'Cardiovascular',sub:'Dose = norepinephrine + epinephrine in mcg/kg/min, running for at least 1 hour.',opts:['MAP ≥70, no vasopressor or inotrope (0pts)','MAP <70, no vasopressor or inotrope (1pt)','Low dose ≤0.2, or any dose of another vasopressor or inotrope (2pts)','Medium dose >0.2 to ≤0.4, or low dose plus another vasopressor or inotrope (3pts)','High dose >0.4, or medium dose plus another agent, or mechanical circulatory support (4pts)']},
+  {type:'sel',id:'s2_resp',label:'Respiratory: PaO₂/FiO₂ (mmHg)',sub:'Scores 3 and 4 need advanced ventilatory support (HFNC, CPAP, BiPAP, NIV or invasive ventilation); without it the maximum is 2. If no PaO₂ and SpO₂ <98%, SpO₂/FiO₂ cut-offs are ≤300, ≤250, ≤200 and ≤120.',opts:['>300 (0pts)','≤300 (1pt)','≤225 (2pts)','≤150 with advanced ventilatory support (3pts)','≤75 with advanced ventilatory support, or ECMO (4pts)']},
+  {type:'sel',id:'s2_cv',label:'Cardiovascular',sub:'Dose = norepinephrine (as base) + epinephrine in mcg/kg/min, running for at least 1 hour. Dopamine alone: ≤20 = 2, >20–40 = 3, >40 = 4.',opts:['MAP ≥70, no vasopressor or inotrope (0pts)','MAP <70, no vasopressor or inotrope (1pt)','Low dose ≤0.2, or any dose of another vasopressor or inotrope (2pts)','Medium dose >0.2 to ≤0.4, or low dose plus another vasopressor or inotrope (3pts)','High dose >0.4, or medium dose plus another agent, or mechanical circulatory support (4pts)']},
   {type:'sel',id:'s2_liver',label:'Liver: bilirubin (mg/dL)',opts:['≤1.2 (0pts)','≤3.0 (1pt)','≤6.0 (2pts)','≤12.0 (3pts)','>12.0 (4pts)']},
-  {type:'sel',id:'s2_kidney',label:'Kidney: creatinine (mg/dL) or urine output',opts:['≤1.2 (0pts)','≤2.0, or UO <0.5 mL/kg/h for 6–12 h (1pt)','≤3.5, or UO <0.5 mL/kg/h for ≥12 h (2pts)','>3.5, or UO <0.3 mL/kg/h for ≥24 h, or anuria ≥12 h (3pts)','Receiving or meeting criteria for kidney replacement therapy (4pts)']},
+  {type:'sel',id:'s2_kidney',label:'Kidney: creatinine (mg/dL) or urine output',sub:'Chronic kidney replacement therapy counts as 4.',opts:['≤1.2 (0pts)','≤2.0, or UO <0.5 mL/kg/h for 6–12 h (1pt)','≤3.5, or UO <0.5 mL/kg/h for ≥12 h (2pts)','>3.5, or UO <0.3 mL/kg/h for ≥24 h, or anuria ≥12 h (3pts)','Receiving or meeting criteria for kidney replacement therapy (4pts)']},
   {type:'sel',id:'s2_plt',label:'Haemostasis: platelets (×10³/µL)',opts:['>150 (0pts)','≤150 (1pt)','≤100 (2pts)','≤80 (3pts)','≤50 (4pts)']},
 ],
 calc(v){
@@ -1752,9 +1790,7 @@ calc(v){
 interpret(r){
   const e=r.extra;
   const x='SOFA-2 describes organ dysfunction; it was not built as a mortality calculator, so no mortality percentage is shown. Follow the trend from day to day. The thresholds differ from the 1996 SOFA, so do not mix the two versions in one patient.';
-  if(e.top>=3)return out('r','Severe Organ Dysfunction',e.n+' organ system(s) scoring 3–4','SOFA-2 total '+r.score+', with '+e.n+' organ system(s) at 3 or 4.',x);
-  if(e.top===2)return out('a','Moderate Organ Dysfunction','Highest organ score 2','SOFA-2 total '+r.score+'. No organ system above 2.',x);
-  return out('g','Mild or No Organ Dysfunction','Highest organ score '+e.top,'SOFA-2 total '+r.score+'.',x);
+  return out(e.top>=3?'r':e.top===2?'a':'g','SOFA-2 total '+r.score,'Highest single-organ score '+e.top+(e.n?' | '+e.n+' organ system(s) at 3–4':''),'SOFA-2 total '+r.score+'. The colour reflects the highest single-organ score; SOFA-2 has no published severity bands.',x);
 }},
 
 // ── ARDS BERLIN ──────────────────────────────────
@@ -1764,14 +1800,14 @@ fields:[
   {type:'chk',id:'ar_time',label:'Onset within 1 week of a known insult or new/worsening respiratory symptoms',sub:'',pts:0},
   {type:'chk',id:'ar_img',label:'Bilateral opacities on CXR or CT',sub:'Not fully explained by effusions, collapse or nodules',pts:0},
   {type:'chk',id:'ar_origin',label:'Not fully explained by cardiac failure or fluid overload',sub:'Objective assessment (echo) if no risk factor is present',pts:0},
-  {type:'chk',id:'ar_peep',label:'PEEP or CPAP ≥5 cmH₂O',sub:'',pts:0},
+  {type:'chk',id:'ar_peep',label:'PEEP or CPAP ≥5 cmH₂O',sub:'2023 global definition: high-flow nasal oxygen ≥30 L/min also qualifies',pts:0},
   {type:'num',id:'ar_pao2',label:'PaO₂ (mmHg)',min:20,max:700},
   {type:'num',id:'ar_fio2',label:'FiO₂ (%)',min:21,max:100},
 ],
 calc(v){
-  const pf=Math.round((+v.ar_pao2)/((+v.ar_fio2)/100));
+  const raw=(+v.ar_pao2)/((+v.ar_fio2)/100),pf=Math.round(raw);
   const all=v.ar_time&&v.ar_img&&v.ar_origin&&v.ar_peep;
-  const sev=pf<=100?3:pf<=200?2:pf<=300?1:0;
+  const sev=raw<=100?3:raw<=200?2:raw<=300?1:0;
   return{score:pf,max:500,pct:Math.max(0,Math.min(100,Math.round((500-pf)/5))),extra:{all:!!all,sev}};
 },
 hero(r){return[r.score,'PaO₂/FiO₂ (mmHg)'];},
@@ -1805,18 +1841,19 @@ calc(v){
   const has=k=>v[k]!==undefined&&v[k]!=='';
   const mp=has('vm_ppeak')?0.098*rr*(vt/1000)*((+v.vm_ppeak)-dp/2):null;
   const vr=has('vm_pco2')?(rr*vt*(+v.vm_pco2))/(pbw*100*37.5):null;
-  return{score:Math.round(dp*10)/10,max:30,extra:{pbw,vtkg:vt/pbw,cstat:dp>0?vt/dp:null,mp,vr,pplat:+v.vm_pplat,dp}};
+  return{score:Math.round(dp*10)/10,max:30,extra:{pbw,vtkg:vt/pbw,cstat:dp>0?vt/dp:null,mp,vr,pplat:+v.vm_pplat,dp,ppeak:has('vm_ppeak')?+v.vm_ppeak:null}};
 },
 hero(r){return[r.score,'cmH₂O driving pressure'];},
 interpret(r){
   const e=r.extra,f=(n,d)=>n===null?'—':n.toFixed(d);
   if(e.dp<=0)return out('n','Check Pressures','','Plateau pressure must be higher than PEEP.');
+  if(e.ppeak!==null&&e.ppeak<e.pplat)return out('n','Check Pressures','','Peak pressure cannot be lower than plateau pressure.');
   const flags=[];
   if(e.vtkg>8)flags.push('tidal volume above 8 mL/kg PBW');
   if(e.pplat>30)flags.push('plateau pressure above 30 cmH₂O');
   if(e.dp>=15)flags.push('driving pressure 15 cmH₂O or more');
   if(e.mp!==null&&e.mp>17)flags.push('mechanical power above 17 J/min');
-  const x='PBW '+f(e.pbw,1)+' kg | VT '+f(e.vtkg,1)+' mL/kg | 6 mL/kg = '+Math.round(e.pbw*6)+' mL | static compliance '+f(e.cstat,0)+' mL/cmH₂O | mechanical power '+f(e.mp,1)+' J/min | ventilatory ratio '+f(e.vr,2)+' (normal about 1; above 2 suggests high dead space).';
+  const x='PBW '+f(e.pbw,1)+' kg | VT '+f(e.vtkg,1)+' mL/kg | 6 mL/kg = '+Math.round(e.pbw*6)+' mL | static compliance '+f(e.cstat,0)+' mL/cmH₂O | mechanical power '+f(e.mp,1)+' J/min | ventilatory ratio '+f(e.vr,2)+' (normal about 1; above 2 suggests high dead space). The mechanical power equation is the simplified form for volume-controlled ventilation with constant flow.';
   if(!flags.length)return out('g','Within Protective Limits','ΔP <15, Pplat ≤30, VT ≤8 mL/kg','All entered values are within the usual lung-protective limits.',x);
   return out(flags.length>1||e.pplat>30?'r':'a','Outside Protective Limits',flags.length+' limit(s) exceeded','Review the settings: '+flags.join('; ')+'. Options include lower tidal volume (down to 4 mL/kg PBW with attention to pH), PEEP reassessment, and prone positioning in moderate-to-severe ARDS.',x);
 }},
@@ -1828,12 +1865,12 @@ fields:[
   {type:'num',id:'rs_rr',label:'Respiratory rate (/min)',min:4,max:80},
   {type:'num',id:'rs_vt',label:'Spontaneous tidal volume (mL)',min:50,max:1500},
 ],
-calc(v){const x=Math.round((+v.rs_rr)/((+v.rs_vt)/1000));return{score:x,max:200};},
+calc(v){const raw=(+v.rs_rr)/((+v.rs_vt)/1000);return{score:Math.round(raw),max:200,extra:{raw}};},
 hero(r){return[r.score,'breaths/min/L'];},
 interpret(r){
   const x='Originally measured after 1 minute of unsupported breathing (T-piece). Pressure support and CPAP lower the value. Use it with the full SBT assessment, not alone.';
-  if(r.score<105)return out('g','Favourable','RSBI <105','RSBI below 105: weaning success is more likely.',x);
-  return out('r','Unfavourable','RSBI ≥105','RSBI 105 or above: weaning failure is likely. Look for the cause (secretions, bronchospasm, fluid overload, weakness, sedation) and retry later.',x);
+  if(r.extra.raw<=105)return out('g','Favourable','RSBI ≤105','RSBI 105 or below: weaning success is more likely.',x);
+  return out('r','Unfavourable','RSBI >105','RSBI above 105: weaning failure is likely. Look for the cause (secretions, bronchospasm, fluid overload, weakness, sedation) and retry later.',x);
 }},
 
 // ── RESP SCORE ───────────────────────────────────
@@ -1916,7 +1953,7 @@ interpret(r){
   const s=r.score,x='Apply only to patients with thrombocytopenia and microangiopathic haemolysis (schistocytes). Send ADAMTS13 activity before any plasma is given.';
   if(s<=4)return out('g','Low Probability','Severe ADAMTS13 deficiency in ~0–4%','PLASMIC 0–4: TTP unlikely. Look for other causes of thrombotic microangiopathy (DIC, sepsis, malignant hypertension, drugs, HUS, pregnancy-related).',x);
   if(s===5)return out('a','Intermediate Probability','Severe ADAMTS13 deficiency in ~5–24%','PLASMIC 5: urgent haematology review. Consider starting plasma exchange while ADAMTS13 is pending.',x);
-  return out('r','High Probability','Severe ADAMTS13 deficiency in ~60–80%','PLASMIC 6–7: treat as TTP. Urgent haematology review, plasma exchange and corticosteroids without waiting for the ADAMTS13 result. Avoid platelet transfusion unless there is life-threatening bleeding.',x);
+  return out('r','High Probability','Severe ADAMTS13 deficiency in ~62–82%','PLASMIC 6–7: treat as TTP. Urgent haematology review, plasma exchange and corticosteroids without waiting for the ADAMTS13 result. Avoid platelet transfusion unless there is life-threatening bleeding.',x);
 }},
 
 // ── HSCORE ───────────────────────────────────────
@@ -1926,7 +1963,7 @@ fields:[
   {type:'sel',id:'hs_imm',label:'Known immunosuppression',sub:'HIV, or long-term immunosuppressive therapy',opts:['No (0pts)','Yes (18pts)']},
   {type:'sel',id:'hs_temp',label:'Maximum temperature (°C)',opts:['<38.4 (0pts)','38.4–39.4 (33pts)','>39.4 (49pts)']},
   {type:'sel',id:'hs_org',label:'Organomegaly',opts:['None (0pts)','Hepatomegaly or splenomegaly (23pts)','Both (38pts)']},
-  {type:'sel',id:'hs_cyt',label:'Cytopenias',sub:'Hb ≤9.2 g/dL, WBC ≤5 ×10⁹/L, platelets ≤110 ×10⁹/L',opts:['One lineage (0pts)','Two lineages (24pts)','Three lineages (34pts)']},
+  {type:'sel',id:'hs_cyt',label:'Cytopenias',sub:'Hb ≤9.2 g/dL, WBC ≤5 ×10⁹/L, platelets ≤110 ×10⁹/L',opts:['None or one lineage (0pts)','Two lineages (24pts)','Three lineages (34pts)']},
   {type:'sel',id:'hs_fer',label:'Ferritin (ng/mL)',opts:['<2,000 (0pts)','2,000–6,000 (35pts)','>6,000 (50pts)']},
   {type:'sel',id:'hs_tg',label:'Triglycerides (mmol/L)',sub:'1.5 mmol/L = 133 mg/dL; 4 mmol/L = 354 mg/dL',opts:['<1.5 (0pts)','1.5–4 (44pts)','>4 (64pts)']},
   {type:'sel',id:'hs_fib',label:'Fibrinogen (g/L)',opts:['>2.5 (0pts)','≤2.5 (30pts)']},
@@ -2005,7 +2042,7 @@ interpret(r){
 
 // ── ATS/IDSA SEVERE CAP ──────────────────────────
 {id:'severecap',name:'Severe CAP (ATS/IDSA)',desc:'Criteria for severe community-acquired pneumonia',cat:'Pulmonary',catColor:'#4A9EFF',catBg:'#4A9EFF22',
-ref:'Mandell LA et al. Clin Infect Dis 2007;44(Suppl 2):S27–S72. Metlay JP et al. Am J Respir Crit Care Med 2019;200:e45–e67.',
+ref:'Mandell LA et al. Clin Infect Dis 2007;44(Suppl 2):S27–S72. Metlay JP et al. Am J Respir Crit Care Med 2019;200:e45–e67. Chaudhuri D et al. Crit Care Med 2024;52:e219–e233.',
 fields:[
   {type:'chk',id:'cap_shock',label:'MAJOR: septic shock needing vasopressors',sub:'',pts:0},
   {type:'chk',id:'cap_mv',label:'MAJOR: respiratory failure needing mechanical ventilation',sub:'',pts:0},
@@ -2026,7 +2063,7 @@ calc(v){
 },
 hero(r){return[r.score,'minor criteria (of 9)'+(r.extra.major?' + major criterion':'')];},
 interpret(r){
-  if(r.extra.major)return out('r','Severe CAP','Major criterion present','Severe CAP by a major criterion: ICU admission. Beta-lactam plus macrolide (or beta-lactam plus respiratory fluoroquinolone). Cover MRSA or Pseudomonas only with specific risk factors. Blood and sputum cultures, Legionella and pneumococcal urinary antigens.');
+  if(r.extra.major)return out('r','Severe CAP','Major criterion present','Severe CAP by a major criterion: ICU admission. Beta-lactam plus macrolide (or beta-lactam plus respiratory fluoroquinolone). Cover MRSA or Pseudomonas only with specific risk factors. Systemic corticosteroids are suggested in severe bacterial CAP (SCCM 2024), not in influenza. Blood and sputum cultures, Legionella and pneumococcal urinary antigens.');
   if(r.score>=3)return out('r','Severe CAP','≥3 minor criteria','Severe CAP by 3 or more minor criteria: admit to ICU or a higher-acuity unit. Beta-lactam plus macrolide (or beta-lactam plus respiratory fluoroquinolone). Blood and sputum cultures, Legionella and pneumococcal urinary antigens.');
   return out('g','Not Severe CAP','Fewer than 3 minor criteria, no major criterion','Does not meet ATS/IDSA criteria for severe CAP. Use PSI or CURB-65 for the site-of-care decision and reassess if the patient deteriorates.');
 }},
@@ -2086,7 +2123,7 @@ hero(r){return[['','MILD','MODERATE','SEVERE'][r.score],'Revised Atlanta 2012'];
 interpret(r){
   if(r.score===1)return out('g','Mild Acute Pancreatitis','Mortality very low','No organ failure and no local or systemic complications. Usually resolves within a week. Goal-directed moderate fluid resuscitation, analgesia and early oral feeding.');
   if(r.score===2)return out('a','Moderately Severe Acute Pancreatitis','','Transient organ failure, or local or systemic complications. Monitored care, early enteral nutrition, and imaging when a complication is suspected. No prophylactic antibiotics.');
-  return out('r','Severe Acute Pancreatitis','Mortality ~20–40%, higher with infected necrosis','Persistent organ failure. ICU care and organ support, early enteral nutrition, and monitoring of intra-abdominal pressure. Antibiotics only for proven or strongly suspected infected necrosis; step-up approach to drainage, delayed where possible.');
+  return out('r','Severe Acute Pancreatitis','High mortality, highest with infected necrosis','Persistent organ failure. ICU care and organ support, early enteral nutrition, and monitoring of intra-abdominal pressure. Antibiotics only for proven or strongly suspected infected necrosis; step-up approach to drainage, delayed where possible.');
 }},
 
 // ── MADDREY ──────────────────────────────────────
@@ -2097,10 +2134,10 @@ fields:[
   {type:'num',id:'md_ctrl',label:'Control PT (seconds)',min:8,max:20},
   {type:'num',id:'md_bili',label:'Bilirubin (mg/dL)',min:0.1,max:80},
 ],
-calc(v){const s=4.6*((+v.md_pt)-(+v.md_ctrl))+(+v.md_bili);return{score:Math.round(s*10)/10,max:100};},
+calc(v){const s=4.6*((+v.md_pt)-(+v.md_ctrl))+(+v.md_bili);return{score:Math.round(s*10)/10,max:100,extra:{raw:s}};},
 hero(r){return[r.score,'discriminant function'];},
 interpret(r){
-  if(r.score<32)return out('g','Not Severe','DF <32','Discriminant function below 32: non-severe alcohol-associated hepatitis. Supportive care, abstinence and nutrition.');
+  if(r.extra.raw<32)return out('g','Not Severe','DF <32','Discriminant function below 32: non-severe alcohol-associated hepatitis. Supportive care, abstinence and nutrition.');
   return out('r','Severe','DF ≥32','Discriminant function 32 or above: severe alcohol-associated hepatitis with high short-term mortality. Consider prednisolone 40 mg/day after excluding uncontrolled infection, GI bleeding and significant renal impairment, and assess the response with the Lille score at day 7. Nutrition support. Discuss with hepatology.');
 }},
 
@@ -2147,7 +2184,7 @@ interpret(r){
 ref:'Rossetti AO et al. J Neurol 2008;255:1561–1566.',
 fields:[
   {type:'sel',id:'st_loc',label:'Consciousness before treatment',opts:['Alert, somnolent or confused (0pts)','Stuporous or comatose (1pt)']},
-  {type:'sel',id:'st_type',label:'Worst seizure type',opts:['Simple partial, complex partial, absence or myoclonic (0pts)','Generalised convulsive (1pt)','Non-convulsive status epilepticus in coma (2pts)']},
+  {type:'sel',id:'st_type',label:'Worst seizure type',opts:['Simple partial, complex partial, absence, or myoclonic complicating idiopathic generalised epilepsy (0pts)','Generalised convulsive (1pt)','Non-convulsive status epilepticus in coma (2pts)']},
   {type:'sel',id:'st_age',label:'Age',opts:['<65 years (0pts)','≥65 years (2pts)']},
   {type:'sel',id:'st_hx',label:'History of previous seizures',opts:['Yes (0pts)','No or unknown (1pt)']},
 ],
@@ -2271,13 +2308,13 @@ calc(v){
   const si=(+v.sh_hr)/(+v.sh_sbp);
   let msi=null;
   if(v.sh_dbp!==undefined&&v.sh_dbp!==''){const map=((+v.sh_sbp)+2*(+v.sh_dbp))/3;msi=(+v.sh_hr)/map;}
-  return{score:Math.round(si*100)/100,max:2,extra:{msi}};
+  return{score:Math.round(si*100)/100,max:2,extra:{msi,raw:si}};
 },
 hero(r){return[r.score.toFixed(2),'shock index (normal 0.5–0.7)'];},
 interpret(r){
-  const x='Modified shock index (HR / MAP): '+(r.extra.msi===null?'enter diastolic BP':r.extra.msi.toFixed(2)+' (above 1.3 is abnormal)')+'. Beta-blockers, pacing and chronic hypertension reduce reliability.';
-  if(r.score<0.7)return out('g','Normal','SI <0.7','Shock index in the normal range.',x);
-  if(r.score<1)return out('a','Raised','SI 0.7–0.99','Raised shock index: possible early or occult shock. Check perfusion, lactate and the trend.',x);
+  const x='Modified shock index (HR / MAP): '+(r.extra.msi===null?'enter diastolic BP':r.extra.msi.toFixed(2)+' (below 0.7 or above 1.3 is abnormal)')+'. Beta-blockers, pacing and chronic hypertension reduce reliability.';
+  if(r.extra.raw<=0.7)return out('g','Normal','SI ≤0.7','Shock index in the normal range.',x);
+  if(r.extra.raw<1)return out('a','Raised','SI >0.7 to <1.0','Raised shock index: possible early or occult shock. Check perfusion, lactate and the trend.',x);
   return out('r','High','SI ≥1.0','Shock index of 1.0 or more: associated with haemodynamic instability, higher transfusion need in bleeding, and higher mortality. Urgent assessment and resuscitation.',x);
 }},
 
@@ -2307,11 +2344,11 @@ fields:[
 calc(v){
   let c=((140-(+v.cg_age))*(+v.cg_wt))/(72*(+v.cg_cr));
   if(v.cg_sex==='Female')c*=0.85;
-  return{score:Math.round(c),max:120,pct:Math.max(0,Math.min(100,Math.round((120-c)/1.2)))};
+  return{score:Math.round(c),max:120,pct:Math.max(0,Math.min(100,Math.round((120-c)/1.2))),extra:{raw:c}};
 },
 hero(r){return[r.score,'mL/min'];},
 interpret(r){
-  const s=r.score,x='Valid only when creatinine is stable: in AKI with rising creatinine it overestimates function, and in augmented renal clearance (young, septic, trauma, burns) it underestimates it. Which weight to use (actual, ideal or adjusted) depends on the drug.';
+  const s=r.extra.raw,x='Valid only when creatinine is stable: in AKI with rising creatinine it overestimates function, and in augmented renal clearance (young, septic, trauma, burns) it underestimates it. Which weight to use (actual, ideal or adjusted) depends on the drug.';
   if(s>=130)return out('a','Possible Augmented Renal Clearance','≥130 mL/min','Estimated clearance of 130 mL/min or more: risk of underdosing renally cleared antibiotics. Consider a measured urinary creatinine clearance and therapeutic drug monitoring.',x);
   if(s>=60)return out('g','≥60 mL/min','','Most drugs need no renal dose adjustment.',x);
   if(s>=30)return out('a','30–59 mL/min','','Moderate reduction: check renal dosing for each drug.',x);
@@ -2326,21 +2363,21 @@ fields:[
   {type:'num',id:'fe_pna',label:'Serum sodium (mmol/L)',min:100,max:180},
   {type:'num',id:'fe_ucr',label:'Urine creatinine (mg/dL)',min:1,max:500},
   {type:'num',id:'fe_pcr',label:'Serum creatinine (mg/dL)',min:0.1,max:20},
-  {type:'num',id:'fe_uur',label:'Urine urea — for FEUrea',min:1,max:5000,opt:true},
+  {type:'num',id:'fe_uur',label:'Urine urea (mg/dL or mmol/L) — for FEUrea',min:1,max:5000,opt:true},
   {type:'num',id:'fe_pur',label:'Serum urea, same unit — for FEUrea',min:1,max:500,opt:true},
 ],
 calc(v){
   const fena=(+v.fe_una*+v.fe_pcr)/(+v.fe_pna*+v.fe_ucr)*100;
   const has=k=>v[k]!==undefined&&v[k]!=='';
   const feu=has('fe_uur')&&has('fe_pur')?(+v.fe_uur*+v.fe_pcr)/(+v.fe_pur*+v.fe_ucr)*100:null;
-  return{score:Math.round(fena*100)/100,max:5,extra:{feu}};
+  return{score:Math.round(fena*100)/100,max:5,extra:{feu,raw:fena}};
 },
 hero(r){return[r.score.toFixed(2),'% FENa'];},
 interpret(r){
   const f=r.extra.feu;
   const x='FEUrea: '+(f===null?'enter urine and serum urea':f.toFixed(1)+'% (below 35% suggests a prerenal state; more useful than FENa after diuretics)')+'. Both indices have limited accuracy in ICU patients, in sepsis and in CKD; interpret with the clinical picture.';
-  if(r.score<1)return out('a','FENa <1%','Suggests prerenal state','FENa below 1%: sodium-avid kidney, as in a prerenal state. Also seen in contrast nephropathy, rhabdomyolysis, hepatorenal syndrome, early sepsis and acute glomerulonephritis.',x);
-  if(r.score<=2)return out('n','FENa 1–2%','Indeterminate','FENa 1–2%: indeterminate.',x);
+  if(r.extra.raw<1)return out('a','FENa <1%','Suggests prerenal state','FENa below 1%: sodium-avid kidney, as in a prerenal state. Also seen in contrast nephropathy, rhabdomyolysis, hepatorenal syndrome, early sepsis and acute glomerulonephritis.',x);
+  if(r.extra.raw<=2)return out('n','FENa 1–2%','Indeterminate','FENa 1–2%: indeterminate.',x);
   return out('r','FENa >2%','Suggests intrinsic tubular injury','FENa above 2%: suggests acute tubular injury. Diuretics also raise FENa.',x);
 }},
 
@@ -2354,7 +2391,7 @@ fields:[
 ],
 calc(v){
   const p=+v.ia_p;
-  const g=p>25?4:p>=21?3:p>=16?2:p>=12?1:0;
+  const g=p>25?4:p>20?3:p>15?2:p>=12?1:0;
   const app=(v.ia_map!==undefined&&v.ia_map!=='')?(+v.ia_map)-p:null;
   return{score:p,max:40,extra:{g,app,acs:p>20&&!!v.ia_org}};
 },
@@ -2368,7 +2405,7 @@ interpret(r){
 }},
 
 // ── HOUR-1 BUNDLE ────────────────────────────────
-{id:'hour1',name:'Sepsis Hour-1 Bundle',desc:'Surviving Sepsis Campaign bundle checklist',cat:'Bundle',catColor:'#00D4AA',catBg:'#00D4AA22',
+{id:'hour1',noConfirm:true,name:'Sepsis Hour-1 Bundle',desc:'Surviving Sepsis Campaign bundle checklist',cat:'Bundle',catColor:'#00D4AA',catBg:'#00D4AA22',
 ref:'Levy MM, Evans LE, Rhodes A. Intensive Care Med 2018;44:925–928. Evans L et al. Crit Care Med 2021;49:e1063–e1143.',
 fields:[
   {type:'chk',id:'h1_lac',label:'Lactate measured',sub:'Remeasure if the first lactate is above 2 mmol/L',pts:1},
@@ -2512,8 +2549,11 @@ window.addEventListener('popstate',()=>{
 // A field counts when it is visible (show) and required (not opt)
 function visible(f,v){return !f.show||f.show(v);}
 function isOpt(sc,f,v){return sc.allOpt||f.type==='chk'||(typeof f.opt==='function'?f.opt(v):!!f.opt);}
+const CONFIRM={id:'__done',type:'chk',label:'Confirm that every item above has been assessed'};
+function needsConfirm(sc){return !sc.allOpt&&!sc.noConfirm&&sc.fields.every(f=>f.type==='chk');}
 function fieldState(sc,v){
   const missing=[],bad=[];
+  if(needsConfirm(sc)&&!v.__done)missing.push(CONFIRM);
   sc.fields.forEach(f=>{
     if(!visible(f,v))return;
     const val=v[f.id];
@@ -2641,7 +2681,7 @@ function renderDetail(sc){
 }
 
 function renderFieldsInto(sc){
-  document.getElementById('fields-body').innerHTML=renderFields(sc);
+  document.getElementById('fields-body').innerHTML=renderFields(sc)+(needsConfirm(sc)?`<button class="item confirm${scoreValues.__done?' checked':''}" id="fi-__done" onclick="toggleItem('__done')"><div class="item-l"><span class="item-n">Every item above has been assessed</span><span class="item-s">Items left unticked are counted as absent. Tick to show the result.</span></div><div class="item-r"><div class="chk"><i class="ti ti-check"></i></div></div></button>`:'');
   attachFieldListeners(sc);
 }
 
