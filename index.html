@@ -1620,63 +1620,83 @@ interpret(r){
 
 
 // ── PE RISK STRATIFICATION (ESC 2019/2024 + AHA/ACC 2024) ────────────────
-{id:'pestrat',name:'PE Risk Stratification',desc:'ESC 2019 risk class + 2026 AHA/ACC acute PE clinical category (A–E)',cat:'Pulmonary',catColor:'#4A9EFF',catBg:'#4A9EFF22',
-ref:'Konstantinides SV et al. Eur Heart J 2020;41:543–603 (ESC 2019). 2026 AHA/ACC/Multisociety Guideline for the Evaluation and Management of Acute Pulmonary Embolism in Adults. Circulation 2026. doi:10.1161/CIR.0000000000001415.',
+{id:'pestrat',name:'PE Risk Stratification',desc:'2026 AHA/ACC acute PE clinical category (A–E) + ESC 2019 risk class',cat:'Pulmonary',catColor:'#4A9EFF',catBg:'#4A9EFF22',
+ref:'Creager MA et al. 2026 AHA/ACC/ACCP/ACEP/CHEST/SCAI/SHM/SIR/SVM/SVN Guideline for the Evaluation and Management of Acute Pulmonary Embolism in Adults. Circulation 2026. doi:10.1161/CIR.0000000000001415. Konstantinides SV et al. Eur Heart J 2020;41:543–603 (ESC 2019).',
 fields:[
   {type:'sel',id:'pes_sx',label:'Presentation',opts:['Symptomatic PE','Incidental and asymptomatic PE']},
-  {type:'sel',id:'pes_hemo',label:'Haemodynamic status',opts:[
+  {type:'sel',id:'pes_hemo',label:'Haemodynamic status (choose the most severe)',sub:'Hypoperfusion markers for normotensive shock, any one: lactate >2 mmol/L, acute kidney injury, urine output <0.5 mL/kg/h, mental status change, cardiac index <2.2 L/min/m², MAP <60 mmHg, or a raised shock score (SCAI stage, CPES).',opts:[
     'Stable: no hypotension, no hypoperfusion',
-    'Transient hypotension (resolved)',
-    'Normotensive shock: hypoperfusion without hypotension',
-    'Cardiogenic shock / persistent hypotension (SBP <90, or vasopressors)',
-    'Refractory shock or cardiac arrest',
+    'Transient hypotension: SBP <90 or fall >40 mmHg for <15 min, or responding to IV fluids',
+    'Normotensive shock: a hypoperfusion marker without sustained hypotension',
+    'Persistent or recurrent hypotension / cardiogenic shock',
+    'Refractory cardiogenic shock, or cardiac arrest',
   ]},
   {type:'sel',id:'pes_pesi',label:'Clinical severity score',opts:['Low: PESI ≤85 (class I–II), sPESI 0, or Bova ≤4','Elevated: PESI >85 (class III–V), sPESI ≥1, or Bova >4']},
-  {type:'sel',id:'pes_rv',label:'Right ventricle on echo or CT',opts:['Normal RV size and function','Abnormal RV size or function']},
-  {type:'sel',id:'pes_trop',label:'Troponin',opts:['Normal','Elevated']},
-  {type:'sel',id:'pes_bnp',label:'BNP / NT-proBNP',opts:['Normal or not measured','Elevated']},
+  {type:'sel',id:'pes_rv',label:'Right ventricle on echo or CT',opts:['Normal RV size and function','Abnormal RV size or function','Not assessed']},
+  {type:'sel',id:'pes_trop',label:'Troponin',opts:['Normal','Elevated','Not measured']},
+  {type:'sel',id:'pes_bnp',label:'BNP / NT-proBNP',opts:['Normal','Elevated','Not measured']},
   {type:'sel',id:'pes_clot',label:'Most proximal clot',opts:['Subsegmental only','Segmental or more proximal']},
-  {type:'chk',id:'pes_resp',label:'Respiratory modifier (R)',sub:'SpO₂ <90%, respiratory rate ≥30/min, or supplemental oxygen needed',pts:0},
+  {type:'chk',id:'pes_resp',label:'Respiratory modifier (R)',sub:'Hypoxaemia (SpO₂ <90%), tachypnoea (≥30/min), or need for supplemental oxygen',pts:0},
   {type:'chk',id:'pes_cancer',label:'Active malignancy',sub:'',pts:0},
   {type:'chk',id:'pes_anticoag',label:'PE occurred on therapeutic anticoagulation',sub:'',pts:0},
 ],
 calc(v){
   const hemo=v.pes_hemo||'';
-  const rvAbn=(v.pes_rv||'').startsWith('Abnormal');
+  const rv=v.pes_rv||'',rvAbn=rv.startsWith('Abnormal');
   const trop=v.pes_trop==='Elevated',bnp=v.pes_bnp==='Elevated';
   const elevated=(v.pes_pesi||'').startsWith('Elevated');
-  const unstable=hemo.startsWith('Cardiogenic')||hemo.startsWith('Refractory');
+  const incidental=(v.pes_sx||'').startsWith('Incidental');
+  const H=hemo.startsWith('Refractory')?4:hemo.startsWith('Persistent')?3:hemo.startsWith('Normotensive')?2:hemo.startsWith('Transient')?1:0;
+  // ESC 2019: high risk = haemodynamic instability; RV + troponin split the intermediate group
   let escNum,escClass;
-  if(unstable){escNum=4;escClass='ESC High Risk';}
-  else if(rvAbn&&trop){escNum=3;escClass='ESC Intermediate-High';}
-  else if(elevated||rvAbn||trop){escNum=2;escClass='ESC Intermediate-Low';}
-  else{escNum=1;escClass='ESC Low Risk';}
+  if(H>=3){escNum=4;escClass='High risk';}
+  else if(rvAbn&&trop){escNum=3;escClass='Intermediate-high risk';}
+  else if(elevated||rvAbn||trop){escNum=2;escClass='Intermediate-low risk';}
+  else{escNum=1;escClass='Low risk';}
+  // AHA/ACC 2026
   let aha,discord=false;
-  if(hemo.startsWith('Refractory'))aha='E2';
-  else if(hemo.startsWith('Cardiogenic'))aha='E1';
-  else if(hemo.startsWith('Normotensive'))aha='D2';
-  else if(hemo.startsWith('Transient'))aha='D1';
-  else if((v.pes_sx||'').startsWith('Incidental'))aha='A';
+  if(H===4)aha='E2';else if(H===3)aha='E1';else if(H===2)aha='D2';else if(H===1)aha='D1';
+  else if(incidental)aha='A';
   else if(!elevated){aha=(v.pes_clot||'').startsWith('Subsegmental')?'B1':'B2';discord=rvAbn||trop||bnp;}
   else if(rvAbn&&(trop||bnp))aha='C3';
   else if(rvAbn||trop||bnp)aha='C2';
   else aha='C1';
-  if(v.pes_resp&&aha!=='A')aha+='R';
-  return{score:escNum,max:4,extra:{escClass,aha,discord,transient:hemo.startsWith('Transient')||hemo.startsWith('Normotensive'),cancer:!!v.pes_cancer,anticoag:!!v.pes_anticoag,resp:!!v.pes_resp}};
+  const canR='CDE'.includes(aha[0]);
+  const missing=[];
+  if(rv==='Not assessed')missing.push('RV imaging');
+  if(v.pes_trop==='Not measured'&&v.pes_bnp==='Not measured')missing.push('a cardiac biomarker');
+  else if(v.pes_trop==='Not measured')missing.push('troponin (needed for the ESC class)');
+  return{score:escNum,max:4,extra:{escClass,aha:aha+(v.pes_resp&&canR?'R':''),cat:aha[0],discord,rLow:!!v.pes_resp&&!canR,incidental,missing,cancer:!!v.pes_cancer,anticoag:!!v.pes_anticoag}};
 },
 hero(r){return[r.extra.aha,'AHA/ACC 2026 clinical category'];},
 interpret(r){
-  const e=r.extra;
-  const names={A:'subclinical (incidental, asymptomatic)',B:'symptomatic, low clinical severity score',C:'symptomatic, elevated clinical severity score',D:'incipient cardiopulmonary failure',E:'cardiopulmonary failure'};
-  const mort='AHA/ACC category '+e.aha+': '+names[e.aha[0]];
-  let x='AHA/ACC subcategories: B1 subsegmental, B2 non-subsegmental; C1 normal RV and biomarkers, C2 abnormal RV or ≥1 abnormal biomarker, C3 abnormal RV and ≥1 abnormal biomarker; D1 transient hypotension, D2 normotensive shock; E1 cardiogenic shock, E2 refractory shock or cardiac arrest. R = respiratory modifier.';
-  if(e.discord)x='Note: the severity score is low but the RV or a biomarker is abnormal. Categories are assigned by the most severe indicator, so review this patient as at least category C. '+x;
-  if(e.cancer)x+=' Active malignancy: follow cancer-associated VTE guidance for the choice of anticoagulant (DOAC or LMWH according to bleeding risk and drug interactions).';
-  if(e.anticoag)x+=' PE on therapeutic anticoagulation: check adherence and dosing, and look for malignancy, antiphospholipid syndrome and HIT.';
-  if(r.score===4)return out('r',e.escClass,mort,'High-risk PE (haemodynamic instability). Start unfractionated heparin without delay. Support the RV: norepinephrine, cautious fluid only if CVP is low (≤500 mL), avoid intubation where possible and treat hypoxaemia with high-flow oxygen first. Reperfusion: systemic thrombolysis unless contraindicated; surgical embolectomy or catheter-directed treatment if thrombolysis is contraindicated or has failed. VA-ECMO for refractory shock or arrest, combined with a reperfusion strategy. Activate the PE response team.',x);
-  if(r.score===3)return out('r',e.escClass,mort,'Intermediate-high risk PE: abnormal RV with elevated troponin, normotensive. Anticoagulate; LMWH is preferred, or UFH if reperfusion may be needed soon. Monitor in ICU or HDU for the first 48–72 h. Routine full-dose systemic thrombolysis is not recommended. Rescue reperfusion (thrombolysis, catheter-directed therapy or surgery) if haemodynamic deterioration develops. Involve the PE response team.'+(e.transient?' Transient hypotension or normotensive shock marks incipient cardiopulmonary failure: discuss with the PE response team now.':''),x);
-  if(r.score===2)return out('a',e.escClass,mort,'Intermediate-low risk PE. Admit and anticoagulate (a DOAC or LMWH). Monitor on the ward and reassess if tachycardia, hypotension or rising oxygen need develops.'+(e.transient?' Transient hypotension or normotensive shock marks incipient cardiopulmonary failure (AHA/ACC category D): manage in ICU or HDU and discuss with the PE response team even though the ESC class is intermediate-low.':''),x);
-  return out(e.transient?'a':'g',e.escClass,mort,'Low-risk PE. Anticoagulate with a DOAC. Early discharge or home treatment can be considered when there is no RV dysfunction, no other reason for admission, and reliable follow-up.'+(e.transient?' Transient hypotension or normotensive shock marks incipient cardiopulmonary failure (AHA/ACC category D): do not manage as low risk; monitor in ICU or HDU.':''),x);
+  const e=r.extra,c=e.cat;
+  const names={A:'Subclinical: incidental and asymptomatic',B:'Symptomatic, low clinical severity score',C:'Symptomatic, elevated clinical severity score',D:'Incipient cardiopulmonary failure',E:'Cardiopulmonary failure'};
+  const mort=names[c]+' | ESC 2019: '+e.escClass;
+  const esc={
+    4:'UFH with a weight-adjusted bolus without delay. Systemic thrombolysis is the first-line reperfusion; surgical embolectomy if thrombolysis is contraindicated or has failed, with catheter-directed treatment as an alternative. Norepinephrine or dobutamine. ECMO may be considered in refractory collapse or arrest, combined with embolectomy or catheter treatment.',
+    3:'Anticoagulate, LMWH or fondaparinux rather than UFH. Monitor closely for the first days. Routine systemic thrombolysis is not recommended; rescue thrombolysis if haemodynamic deterioration develops, with surgical embolectomy or catheter-directed treatment as alternatives.',
+    2:'Admit and anticoagulate; a NOAC is preferred over a vitamin K antagonist. No routine reperfusion.',
+    1:'Anticoagulate with a NOAC. Early discharge and home treatment if there is no other reason for admission, family or social support, and easy access to medical care.'
+  }[r.score];
+  const aha={
+    A:'Evidence on recurrence risk and the benefit of anticoagulation in incidental PE is still developing; decide on anticoagulation case by case.',
+    B:'Oral anticoagulation alone. A DOAC is preferred over a vitamin K antagonist in most patients (a vitamin K antagonist remains appropriate in antiphospholipid syndrome and advanced liver disease). Many patients do not need admission.',
+    C:'Admit for monitoring and anticoagulate; if a parenteral agent is needed, LMWH rather than UFH (class 1). Measure at least one cardiac biomarker. PE response team assessment (class 1). Therapy beyond anticoagulation is rarely supported; in C3, systemic thrombolysis, catheter-directed thrombolysis or mechanical thrombectomy may be considered (class 2b).',
+    D:'Anticoagulate, LMWH rather than UFH if parenteral (class 1), with close haemodynamic monitoring. PE response team assessment (class 1). Systemic thrombolysis, catheter-directed thrombolysis, mechanical thrombectomy or surgical embolectomy may be considered (class 2b).',
+    E:'Urgent reperfusion decided with the PE response team (class 1): systemic thrombolysis, catheter-directed thrombolysis and mechanical thrombectomy are each reasonable (class 2a); systemic thrombolysis no longer has automatic priority. In E1, LMWH rather than UFH if parenteral anticoagulation is needed.'
+  }[c];
+  const rec='<strong>AHA/ACC 2026, category '+e.aha+':</strong> '+aha+'<br><br><strong>ESC 2019, '+e.escClass.toLowerCase()+':</strong> '+esc;
+  const notes=[];
+  if(e.missing.length)notes.push('Not yet assessed: '+e.missing.join(' and ')+'. A missing test is counted as normal here, so the category may be underestimated.');
+  if(e.discord)notes.push('The severity score is low but the RV or a biomarker is abnormal. AHA/ACC categories are assigned by the most severe indicator, and ESC classes this patient as intermediate risk: do not manage as category B without review.');
+  if(e.rLow)notes.push('The respiratory modifier applies to categories C to E. Respiratory compromise with a low severity score is unusual: recheck the score (sPESI and PESI count SpO₂ <90%).');
+  if(c==='D'&&r.score<3)notes.push('ESC 2019 has no class for transient hypotension or normotensive shock, so its class understates this patient. Manage by the AHA/ACC category.');
+  if(e.incidental&&c!=='A')notes.push('Haemodynamic findings override the incidental presentation.');
+  if(e.cancer)notes.push('Active malignancy: choose the anticoagulant by cancer-associated VTE guidance (DOAC or LMWH according to bleeding risk and drug interactions).');
+  if(e.anticoag)notes.push('PE on therapeutic anticoagulation: check adherence and dosing, and look for malignancy, antiphospholipid syndrome and HIT.');
+  notes.push('Subcategories: B1 subsegmental, B2 non-subsegmental; C1 normal RV and biomarkers, C2 abnormal RV or ≥1 abnormal biomarker, C3 abnormal RV and ≥1 abnormal biomarker; D1 transient hypotension, D2 normotensive shock; E1 persistent hypotension or cardiogenic shock, E2 refractory shock or cardiac arrest. The two guidelines differ on the anticoagulant and on first-line reperfusion in unstable PE; follow local PERT policy.');
+  return out(c==='E'||c==='D'||e.aha.startsWith('C3')?'r':c==='C'||e.discord?'a':'g','Category '+e.aha,mort,rec,notes.join(' '));
 }},
 
 // ── ROX INDEX ─────────────────────────────────────
